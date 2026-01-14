@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 7</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 7</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      //BANK
+      const BANK = [
+        {
+          id: 1,
+          type: "multi",
+          title:
+            "Những phạm trù nào sau đây thuộc về khái niệm lực lượng sản xuất? (Chọn 3 đáp án đúng)",
+          options: [
+            "Phương tiện lao động",
+            "Tư liệu sản xuất",
+            "Phương thức sản xuất",
+            "Người lao động",
+          ],
+          answer: [
+            "Phương tiện lao động",
+            "Tư liệu sản xuất",
+            "Người lao động",
+          ],
+        },
+
+        {
+          id: 2,
+          type: "single",
+          title:
+            "Mối quan hệ giữa lực lượng sản xuất và quan hệ sản xuất là mối quan hệ:",
+          options: [
+            "Thống nhất và đấu tranh của các mặt đối lập",
+            "Luôn luôn thống nhất với nhau",
+            "Luôn luôn đối lập loại trừ nhau",
+            "Có lúc hoàn toàn đối lập nhau, có lúc hoàn toàn thống nhất với nhau",
+          ],
+          answer: ["Thống nhất và đấu tranh của các mặt đối lập"],
+        },
+
+        {
+          id: 3,
+          type: "single",
+          title:
+            "Khi xuất hiện mâu thuẫn gay gắt giữa lực lượng sản xuất và quan hệ sản xuất thì:",
+          options: [
+            "Quan hệ sản xuất không thể thay đổi được và được bảo vệ bằng quyền lực nhà nước",
+            "Lực lượng sản xuất phát triển chính cho phù hợp với quan hệ sản xuất",
+            "Quan hệ sản xuất tự động thay đổi cho phù hợp với lực lượng sản xuất",
+            "Quan hệ sản xuất được thay đổi thông qua những cuộc cải cách và các cuộc cách mạng xã hội",
+          ],
+          answer: [
+            "Quan hệ sản xuất được thay đổi thông qua những cuộc cải cách và các cuộc cách mạng xã hội",
+          ],
+        },
+
+        {
+          id: 4,
+          type: "drag_groups",
+          title: "Kéo thả cho đúng:",
+          items: [
+            "Khoa học công nghệ",
+            "Công cụ lao động",
+            "Trí thức",
+            "Phương tiện lao động",
+          ],
+          groups: {
+            "Ngày nay, yếu tố trở thành lực lượng sản xuất trực tiếp là": [
+              "Khoa học công nghệ",
+            ],
+            "Yếu tố 'động' nhất trong lực lượng sản xuất là": [
+              "Công cụ lao động",
+            ],
+            "Người lao động": ["Trí thức"],
+            "Tư liệu lao động": ["Phương tiện lao động"],
+          },
+        },
+
+        {
+          id: 5,
+          type: "drag_groups",
+          title: "Kéo thả cho đúng:",
+          items: [
+            "Quy định địa vị kinh tế – xã hội của các tập đoàn người trong sản xuất",
+            "Có vai trò quyết định trực tiếp đến quy mô, tốc độ, hiệu quả của nền sản xuất",
+            "Kích thích trực tiếp lợi ích con người, thúc đẩy tốc độ, hiệu quả của sản xuất",
+          ],
+          groups: {
+            "Quan hệ sở hữu tư liệu sản xuất": [
+              "Quy định địa vị kinh tế – xã hội của các tập đoàn người trong sản xuất",
+            ],
+            "Quan hệ tổ chức và quản lý sản xuất": [
+              "Có vai trò quyết định trực tiếp đến quy mô, tốc độ, hiệu quả của nền sản xuất",
+            ],
+            "Quan hệ về phân phối sản phẩm lao động": [
+              "Kích thích trực tiếp lợi ích con người, thúc đẩy tốc độ, hiệu quả của sản xuất",
+            ],
+          },
+        },
+
+        {
+          id: 6,
+          type: "drag_groups",
+          title:
+            "“Những thời đại kinh tế khác nhau không phải ở chỗ chúng sản xuất ra cái gì mà là ở chỗ chúng sản xuất bằng cách nào, với những ___ nào?”",
+          items: [
+            "Tư liệu sản xuất",
+            "Quan hệ sở hữu",
+            "Người lao động",
+            "Công cụ lao động",
+            "Tư liệu lao động",
+          ],
+          groups: {
+            "": ["Tư liệu lao động"],
+          },
+        },
+
+        {
+          id: 7,
+          type: "drag_groups",
+          title:
+            "“Lực lượng sản xuất vận động, phát triển không ngừng sẽ mâu thuẫn với tính ___ tương đối của quan hệ sản xuất.”",
+          items: ["Tuyệt đối", "Tương đối", "Vận động", "Đứng im"],
+          groups: {
+            "": ["Đứng im"],
+          },
+        },
+
+        {
+          id: 8,
+          type: "multi",
+          title: "Để phát triển nền kinh tế Việt Nam cần: (Chọn 2 đáp án đúng)",
+          options: [
+            "Phải bắt đầu từ phát triển lực lượng sản xuất, đặc biệt chú trọng phát triển công cụ lao động",
+            "Phải bắt đầu từ phát triển quan hệ sản xuất, trước hết là xây dựng quan hệ tổ chức quản lý sản xuất, sau đó phát triển lực lượng sản xuất phù hợp",
+            "Phải bắt đầu từ phát triển quan hệ bảo vệ và tiêu sản xuất",
+            "Phải bắt đầu từ phát triển lực lượng sản xuất, trước hết là phát triển nguồn lực người lao động",
+          ],
+          answer: [
+            "Phải bắt đầu từ phát triển lực lượng sản xuất, đặc biệt chú trọng phát triển công cụ lao động",
+            "Phải bắt đầu từ phát triển lực lượng sản xuất, trước hết là phát triển nguồn lực người lao động",
+          ],
+        },
+
+        {
+          id: 9,
+          type: "drag_groups",
+          title: "Kéo thả đúng cấu trúc:",
+          items: [
+            "Quan hệ sở hữu tư liệu sản xuất",
+            "Quan hệ phân phối sản phẩm",
+            "Quan hệ tổ chức và quản lý sản xuất",
+            "Quan hệ sản xuất mầm mống",
+            "Quan hệ sản xuất thống trị",
+            "Quan hệ sản xuất tàn dư",
+          ],
+          groups: {
+            "Quan hệ sản xuất": [
+              "Quan hệ sở hữu tư liệu sản xuất",
+              "Quan hệ phân phối sản phẩm",
+              "Quan hệ tổ chức và quản lý sản xuất",
+            ],
+            "Cơ sở hạ tầng": [
+              "Quan hệ sản xuất mầm mống",
+              "Quan hệ sản xuất thống trị",
+              "Quan hệ sản xuất tàn dư",
+            ],
+          },
+        },
+
+        {
+          id: 10,
+          type: "single",
+          title:
+            "Khi cơ sở hạ tầng thay đổi, yếu tố nào của kiến trúc thượng tầng thay đổi nhanh nhất?",
+          options: [
+            "Văn hóa, nghệ thuật",
+            "Triết học",
+            "Tôn giáo, đạo đức",
+            "Nhà nước",
+          ],
+          answer: ["Nhà nước"],
+        },
+
+        {
+          id: 11,
+          type: "single",
+          title:
+            "Yếu tố cơ bản nhất của kiến trúc thượng tầng tác động mạnh nhất đến cơ sở hạ tầng là:",
+          options: [
+            "Tổ chức chính đảng",
+            "Tổ chức nhà nước",
+            "Tổ chức tôn giáo",
+            "Các tổ chức văn hóa – xã hội",
+          ],
+          answer: ["Tổ chức nhà nước"],
+        },
+
+        {
+          id: 12,
+          type: "single",
+          title:
+            "Sự tác động của kiến trúc thượng tầng đối với cơ sở hạ tầng là:",
+          options: [
+            "Luôn luôn diễn ra theo chiều hướng tiêu cực",
+            "Tiêu cực là cơ bản còn đôi khi theo chiều hướng tích cực",
+            "Có thể diễn ra theo chiều hướng tích cực hoặc tiêu cực",
+            "Luôn luôn diễn ra theo chiều hướng tích cực",
+          ],
+          answer: ["Có thể diễn ra theo chiều hướng tích cực hoặc tiêu cực"],
+        },
+
+        {
+          id: 13,
+          type: "drag_groups",
+          title:
+            "“Cơ sở kinh tế thay đổi thì toàn bộ cái ___ đó sẽ cũng bị đảo lộn ít nhiều.”",
+          items: [
+            "Kiến trúc thượng tầng",
+            "Lịch sử của các dân tộc",
+            "Lịch sử nhân loại",
+            "Quan hệ sản xuất",
+          ],
+          groups: {
+            "": ["Kiến trúc thượng tầng"],
+          },
+        },
+
+        {
+          id: 14,
+          type: "drag_groups",
+          title:
+            "“Sự phát triển của chính trị, pháp luật, triết học, tôn giáo, văn học, nghệ thuật, v.v. đều dựa trên cơ sở ___, nhưng tất cả chúng cũng có ảnh hưởng lẫn nhau và ảnh hưởng đến cơ sở kinh tế.”",
+          items: [
+            "Sự phát triển kinh tế",
+            "Sự phát triển của tổ chức nhà nước",
+            "Sự phát triển của văn hóa",
+            "Sự phát triển của xã hội",
+          ],
+          groups: { "": ["Sự phát triển kinh tế"] },
+        },
+
+        {
+          id: 15,
+          type: "multi",
+          title:
+            "Vai trò của kiến trúc thượng tầng đối với sự phát triển của cơ sở hạ tầng là gì? (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Kiến trúc thượng tầng định hướng, tổ chức, xây dựng chế độ kinh tế của kiến trúc thượng tầng",
+            "Kiến trúc thượng tầng đảm bảo sự thống trị về kinh tế của các giai cấp trong xã hội",
+            "Kiến trúc thượng tầng sản sinh ra cơ sở hạ tầng mới",
+            "Kiến trúc thượng tầng ngăn chặn cơ sở hạ tầng mới, đấu tranh xóa bỏ tàn dư cơ sở hạ tầng cũ",
+          ],
+          answer: [
+            "Kiến trúc thượng tầng định hướng, tổ chức, xây dựng chế độ kinh tế của kiến trúc thượng tầng",
+            "Kiến trúc thượng tầng ngăn chặn cơ sở hạ tầng mới, đấu tranh xóa bỏ tàn dư cơ sở hạ tầng cũ",
+          ],
+        },
+
+        {
+          id: 16,
+          type: "multi",
+          title:
+            "Dựa vào kiến thức đã học về mối quan hệ biện chứng giữa cơ sở hạ tầng và kiến thức thượng tầng, hãy cho biết khẳng định nào chưa chính xác trong các khẳng định sau: (Chọn 2 đáp án trả lời)",
+          options: [
+            "Kiến trúc thượng tầng có tính độc lập tương đối so với cơ sở hạ tầng",
+            "Cơ sở hạ tầng thay đổi kéo theo thay đổi của kiến trúc thượng tầng",
+            "Kiến trúc thượng tầng không có sự ảnh hưởng đến sự phát triển của cơ sở hạ tầng",
+            "Khi cơ sở hạ tầng thay đổi, ngay lập tức mọi bộ phần của kiến trúc thượng tầng thay đổi theo",
+          ],
+          answer: [
+            "Kiến trúc thượng tầng không có sự ảnh hưởng đến sự phát triển của cơ sở hạ tầng",
+            "Khi cơ sở hạ tầng thay đổi, ngay lập tức mọi bộ phần của kiến trúc thượng tầng thay đổi theo",
+          ],
+        },
+
+        {
+          id: 17,
+          type: "single",
+          title:
+            "Theo quan điểm duy vật lịch sử, nguồn gốc, động lực cơ bản nhất của mọi quá trình phát triển xã hội là:",
+          options: [
+            "Sự đấu tranh của các giai cấp trong xã hội",
+            "Sự phát triển của khoa học và công nghệ",
+            "Sự vận động của mâu thuẫn giữa lực lượng sản xuất và quan hệ sản xuất",
+            "Sự phát triển của khoa học",
+          ],
+          answer: [
+            "Sự vận động của mâu thuẫn giữa lực lượng sản xuất và quan hệ sản xuất",
+          ],
+        },
+
+        {
+          id: 18,
+          type: "drag_groups",
+          title:
+            "Mác viết: “Cái cối xay quay bằng tay đưa lại cho xã hội có......; cái cối xay chạy bằng hơi nước đưa lại cho xã hội có nhà tư bản công nghiệp.”",
+          items: [
+            "Lãnh chúa",
+            "Nhà tư bản nông nghiệp",
+            "Giai cấp công nhân",
+            "Giai cấp vô sản",
+          ],
+          groups: {
+            "": ["Lãnh chúa"],
+          },
+        },
+
+        {
+          id: 19,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật lịch sử; quan hệ cơ bản nhất trong hệ thống quan hệ sản xuất là mối quan hệ giữa người với người về:",
+          options: [
+            "Sở hữu",
+            "Sở hữu về tư liệu sản xuất",
+            "Sở hữu về tri thức",
+            "Sở hữu về công cụ lao động",
+          ],
+          answer: ["Sở hữu về tư liệu sản xuất"],
+        },
+
+        {
+          id: 20,
+          type: "single",
+          title:
+            "Trong nền sản xuất hàng hóa, khuynh hướng của quá trình sản xuất là không ngừng biến đổi phát triển. Dựa vào kiến thức về chủ nghĩa duy vật lịch sử, em hãy cho biết sự biến đổi đó bắt đầu từ:",
+          options: [
+            "Sự biến đổi, phát triển của lực lượng sản xuất",
+            "Sự phát triển của khoa học kỹ thuật",
+            "Sự biến đổi, phát triển của cách thức sản xuất",
+            "Sự biến đổi, phát triển của kỹ thuật sản xuất",
+          ],
+          answer: ["Sự biến đổi, phát triển của lực lượng sản xuất"],
+        },
+
+        {
+          id: 21,
+          type: "multi",
+          title:
+            "Theo quan điểm duy vật lịch sử, khái niệm kiến trúc thượng tầng là khái niệm dùng để chỉ: (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Toàn bộ hệ thống kết cấu các hình thái ý thức xã hội",
+            "Toàn bộ thiết chế chính trị - xã hội tương ứng",
+            "Toàn bộ thiết chế chính trị và pháp luật của xã hội",
+            "Toàn bộ thiết chế chính trị của xã hội",
+          ],
+          answer: [
+            "Toàn bộ hệ thống kết cấu các hình thái ý thức xã hội",
+            "Toàn bộ thiết chế chính trị - xã hội tương ứng",
+          ],
+        },
+
+        {
+          id: 22,
+          type: "single",
+          title: "Các quan hệ sản xuất của cơ sở hạ tầng hình thành nên:",
+          options: [
+            "Văn hóa nghệ thuật",
+            "Ý thức đạo đức",
+            "Cơ cấu kinh tế",
+            "Quan điểm chính trị",
+          ],
+          answer: ["Cơ cấu kinh tế"],
+        },
+
+        {
+          id: 23,
+          type: "single",
+          title:
+            "Thực chất của quan hệ biện chứng giữa cơ sở hạ tầng và kiến trúc thượng tầng:",
+          options: [
+            "Quan hệ giữa đời sống vật chất và đời sống tinh thần của xã hội",
+            "Quan hệ giữa kinh tế và chính trị",
+            "Quan hệ giữa vật chất và tinh thần",
+            "Quan hệ giữa tồn tại xã hội và ý thức xã hội",
+          ],
+          answer: ["Quan hệ giữa kinh tế và chính trị"],
+        },
+
+        {
+          id: 24,
+          type: "multi",
+          title:
+            "Khi cơ sở hạ tầng thay đổi, kiến trúc thượng tầng cũng sẽ thay đổi theo. Yếu tố nào của kiến trúc thượng tầng thay đổi chậm hơn. (Chọn 2 đáp án trả lời đúng)",
+          options: ["Nhà nước", "Đạo đức", "Văn hóa, nghệ thuật", "Tôn giáo"],
+          answer: ["Đạo đức", "Tôn giáo"],
+        },
+
+        {
+          id: 25,
+          type: "single",
+          title: "Khái niệm quan hệ sản xuất dùng để chỉ:",
+          options: [
+            "Mối quan hệ giữa con người và con người",
+            "Mối quan hệ hình thành trong quá trình sản xuất và tái sản xuất của xã hội",
+            "Mối quan hệ giữa con người và giới tự nhiên",
+            "Mối quan hệ giữa con người với con người trong quá trình lao động",
+          ],
+          answer: [
+            "Mối quan hệ giữa con người với con người trong quá trình lao động",
+          ],
+        },
+
+        {
+          id: 26,
+          type: "single",
+          title: "Yếu tố cách mạng nhất trong lực lượng sản xuất?",
+          options: [
+            "Quan hệ lao động và lực lượng sản xuất",
+            "Phương tiện lao động",
+            "Người lao động",
+            "Công cụ lao động",
+          ],
+          answer: ["Công cụ lao động"],
+        },
+
+        {
+          id: 27,
+          type: "single",
+          title:
+            "Theo quan điểm duy vật lịch sử, quan hệ cơ bản nhất, quyết định mọi quan hệ khác của xã hội là:",
+          options: [
+            "Quan hệ quyền lực nhà nước",
+            "Quan hệ bảo tồn",
+            "Quan hệ tôn giáo",
+            "Quan hệ kinh tế",
+          ],
+          answer: ["Quan hệ kinh tế"],
+        },
+
+        {
+          id: 28,
+          type: "drag_groups",
+          title:
+            "“Chủ nghĩa duy vật lịch sử khẳng định rằng: ‘Cơ sở hạ tầng là toàn bộ những ______ hợp thành cơ cấu kinh tế của xã hội trong một giai đoạn lịch sử nhất định’.”",
+          items: [
+            "Quan hệ sản xuất",
+            "Lực lượng sản xuất",
+            "Tôn giáo",
+            "Giáo dục",
+            "Nhà nước",
+            "Đạo đức",
+          ],
+          groups: {
+            "": ["Quan hệ sản xuất"],
+          },
+        },
+
+        {
+          id: 29,
+          type: "drag_groups",
+          title: "Kéo thả đúng khái niệm:",
+          items: [
+            "Là điều kiện vật chất cần thiết để tổ chức sản xuất",
+            "Là sự thể hiện năng lực thực tiễn của bản thân – năng lực hoạt động sản xuất vật chất của con người",
+            "Là những yếu tố vật chất của sản xuất mà con người dùng tư liệu lao động để tác động lên",
+            "Là những phương tiện vật chất mà con người trực tiếp sử dụng để tác động vào đối tượng lao động",
+          ],
+          groups: {
+            "Tư liệu sản xuất": [
+              "Là điều kiện vật chất cần thiết để tổ chức sản xuất",
+            ],
+            "Lực lượng sản xuất": [
+              "Là sự thể hiện năng lực thực tiễn của bản thân – năng lực hoạt động sản xuất vật chất của con người",
+            ],
+            "Đối tượng lao động": [
+              "Là những yếu tố vật chất của sản xuất mà con người dùng tư liệu lao động để tác động lên",
+            ],
+            "Công cụ lao động": [
+              "Là những phương tiện vật chất mà con người trực tiếp sử dụng để tác động vào đối tượng lao động",
+            ],
+          },
+        },
+      ];
+
+      // export default BANK;
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  {
+                    class: "pill",
+                    draggable: true,
+                    dataset: { txt: item, qi },
+                  },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+            const cardId = p.closest(".card") ? p.closest(".card").id : "";
+            e.dataTransfer.setData("text/card", cardId);
+          });
+        });
+
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+
+            const currentCard = area.closest(".card");
+            if (!currentCard) return;
+
+            // Chỉ xóa pill trong card hiện tại
+            const old = currentCard.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) => {
+              ev.dataTransfer.setData("text/plain", txt);
+              const cardId = pill.closest(".card")
+                ? pill.closest(".card").id
+                : "";
+              ev.dataTransfer.setData("text/card", cardId);
+            });
+
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) => {
+            const user = (ans[g] || []).map((x) => String(x).trim());
+            const expected = arr.map((x) => String(x).trim());
+            if (user.length !== expected.length) return false;
+            return expected.every((it) => user.includes(it));
+          });
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>

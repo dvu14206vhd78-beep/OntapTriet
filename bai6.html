@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 2</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 2</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      //BANK
+      const BANK = [
+        {
+          id: 1,
+          type: "multi",
+          title:
+            "Theo V.I. Lênin, ngoài thuộc tính tồn tại khách quan thì vật chất dưới những dạng tồn tại cụ thể của nó là cái có thể: (Chọn 2 đáp án)",
+          options: [
+            "Gây nên cảm giác ở con người",
+            "Tồn tại trong cảm giác của con người",
+            "Tồn tại không lệ thuộc vào cảm giác",
+            "Tồn tại trong ý thức của con người",
+          ],
+          answer: [
+            "Gây nên cảm giác ở con người",
+            "Tồn tại không lệ thuộc vào cảm giác",
+          ],
+        },
+        {
+          id: 2,
+          type: "multi",
+          title:
+            "Hiện tượng phóng xạ mà khoa học tự nhiên phát hiện ra trong cuộc cách mạng trong khoa học tự nhiên cuối thế kỷ XIX, đầu thế kỷ XX chứng minh điều gì? (Chọn 2 đáp án)",
+          options: [
+            "Nguyên tử là điện tử",
+            "Nguyên tử là bất biến",
+            "Cái bị tiêu tan không phải “vật chất tiêu tan”",
+            "Dấu hiệu của một cuộc cách mạng trong khoa học tự nhiên",
+          ],
+          answer: [
+            "Cái bị tiêu tan không phải “vật chất tiêu tan”",
+            "Dấu hiệu của một cuộc cách mạng trong khoa học tự nhiên",
+          ],
+        },
+        {
+          id: 3,
+          type: "single",
+          title:
+            "Theo chủ nghĩa duy vật biện chứng, thuộc tính cơ bản, phổ biến nhất của mọi dạng vật chất là:",
+          options: [
+            "Vừa tồn tại khách quan, vừa tồn tại chủ quan",
+            "Tồn tại",
+            "Tồn tại khách quan",
+            "Tồn tại chủ quan",
+          ],
+          answer: ["Tồn tại khách quan"],
+        },
+        {
+          id: 4,
+          type: "single",
+          title:
+            "Theo chủ nghĩa duy vật biện chứng, hình thức vận động xã hội cao nhất là?",
+          options: [
+            "Là vận động của các hiện tượng kinh tế",
+            "Là vận động của các hệ tư tưởng trong lịch sử",
+            "Là vận động của lực lượng sản xuất",
+            "Là vận động của các hình thái kinh tế - xã hội",
+          ],
+          answer: ["Là vận động của các hình thái kinh tế - xã hội"],
+        },
+        {
+          id: 5,
+          type: "single",
+          title:
+            "Định nghĩa về vật chất của Lênin được nêu trong tác phẩm nào?",
+          options: [
+            "Chủ nghĩa duy vật và chủ nghĩa kinh nghiệm phê phán",
+            "Biện chứng của tự nhiên",
+            "Nhà nước và cách mạng",
+            "Bút ký triết học",
+          ],
+          answer: ["Chủ nghĩa duy vật và chủ nghĩa kinh nghiệm phê phán"],
+        },
+        {
+          id: 6,
+          type: "drag_groups",
+          title: "Kéo thả các nội dung liệt kê dưới đây vào các mục tương ứng",
+          groups: {
+            "Nhà triết học nào coi nguyên tử là thực thể đầu tiền của thế giới và đó là lập trường triết học nào?":
+              ["Đê-mô-crít - chủ nghĩa duy vật tự phát"],
+            "Nhà triết học nào coi nước là thực thể đầu tiên của thế giới và đó là lập trường triết học nào?":
+              ["Talet - chủ nghĩa duy vật tự phát"],
+            "Nhà triết học nào coi không khí là thực thể đầu tiên của thế giới và đó là lập trường triết học nào?":
+              ["Ana-ximen - chủ nghĩa duy vật tự phát"],
+            "Nhà triết học nào coi lửa là thực theer đầu tiên của thế giới và đó là lập trường triết học nào?":
+              ["Hê-ra-clít - chủ nghĩa duy vật tự phát"],
+          },
+          items: [
+            "Đê-mô-crít - chủ nghĩa duy vật tự phát",
+            "Talet - chủ nghĩa duy vật tự phát",
+            "Ana-ximen - chủ nghĩa duy vật tự phát",
+            "Hê-ra-clít - chủ nghĩa duy vật tự phát",
+          ],
+        },
+        {
+          id: 7,
+          type: "single",
+          title:
+            "Đặc điểm chung của quan niệm duy vật về vật chất ở thời kỳ cổ đại là gì?",
+          options: [
+            "Đồng nhất vật chất nói chung với nguyên tử",
+            "Đồng nhất vật chất nói chung với một dạng cụ thể hữu hình, cảm tính của vật chất",
+            "Đồng nhất vật chất với khối lượng",
+            "Đồng nhất vật chất với ý thức",
+          ],
+          answer: [
+            "Đồng nhất vật chất nói chung với một dạng cụ thể hữu hình, cảm tính của vật chất",
+          ],
+        },
+        {
+          id: 8,
+          type: "single",
+          title:
+            "Trong lĩnh vực xã hội, vật chất được hiểu theo nghĩa nào theo định nghĩa của V.I. Lênin?",
+          options: [
+            "Là các yếu tố tinh thần như tư tưởng, tôn giáo và văn hóa",
+            "Là các điều kiện sinh hoạt vật chất và các quan hệ vật chất xã hội",
+            "Là những chính sách do nhà nước ban hành",
+            "Là ý thức và hoạt động có mục đích của con người",
+          ],
+          answer: [
+            "Là các điều kiện sinh hoạt vật chất và các quan hệ vật chất xã hội",
+          ],
+        },
+        {
+          id: 9,
+          type: "multi",
+          title:
+            'Bộ phim hoạt hình "Dế mèn: Cuộc phiêu lưu tới xóm lầy lội" là sự phản ánh: (Chọn 2 đáp án)',
+          options: [
+            "Là kết quả của việc tái hiện một cách trung thực hiện thực khách quan vào bộ óc con người.",
+            "Là sự phản ánh hiện thực khách quan vào bộ óc con người nhưng có sự sáng tạo, cải biến của chủ thể nhận thức.",
+            "Là quá trình phản ánh năng động, sáng tạo hiện thực khách quan thông qua hoạt động nhận thức và thực tiễn.",
+            "Là hình ảnh phản chiếu trực tiếp thế giới khách quan lên ý thức con người như một tấm gương.",
+          ],
+          answer: [
+            "Là sự phản ánh hiện thực khách quan vào bộ óc con người nhưng có sự sáng tạo, cải biến của chủ thể nhận thức.",
+            "Là quá trình phản ánh năng động, sáng tạo hiện thực khách quan thông qua hoạt động nhận thức và thực tiễn.",
+          ],
+        },
+        {
+          id: 10,
+          type: "multi",
+          title:
+            "Luận điểm nào sau đây là của chủ nghĩa duy vật biện chứng về nguồn gốc của ý thức? (Chọn 2 đáp án)",
+          options: [
+            "Có não người, có sự tác động của thế giới vào não người là có sự hình thành và phát triển ý thức",
+            "Không cần sự tác động của thế giới vật chất vào não người vẫn hình thành được ý thức",
+            "Có não người, có sự tác động của thế giới bên ngoài vẫn chưa đủ điều kiện để hình thành và phát triển ý thức",
+            "Nguồn gốc tự nhiên là điều kiện cần, còn nguồn gốc xã hội là điều kiện đủ để hình thành ý thức",
+          ],
+          answer: [
+            "Có não người, có sự tác động của thế giới vào não người là có sự hình thành và phát triển ý thức",
+            "Nguồn gốc tự nhiên là điều kiện cần, còn nguồn gốc xã hội là điều kiện đủ để hình thành ý thức",
+          ],
+        },
+        {
+          id: 11,
+          type: "single",
+          title: "Điều khẳng định nào sau đây là sai?",
+          options: [
+            "Chủ nghĩa duy vật biện chứng cho rằng động vật bậc cao chưa có ý thức",
+            "Chủ nghĩa duy vật biện chứng cho rằng động vật bậc cao cũng có ý thức",
+            "Chủ nghĩa duy vật biện chứng cho rằng chỉ có con người mới có ý thức",
+            "Chủ nghĩa duy vật đều cho ý thức là sự phản ánh hiện thực khách quan vào óc con người",
+          ],
+          answer: [
+            "Chủ nghĩa duy vật biện chứng cho rằng chỉ có con người mới có ý thức",
+          ],
+        },
+        {
+          id: 12,
+          type: "single",
+          title: "Chọn câu trả lời đúng theo quan điểm duy vật biện chứng:",
+          options: [
+            "Ý thức có nguồn gốc từ mọi dạng vật chất giống như gan tiết ra mật",
+            "Ý thức của con người là hiện tượng bẩm sinh",
+            "Ý thức con người hình thành từ lao động sản xuất vật chất",
+            "Ý thức, tinh thần vốn của con người đã bị trừu tượng hóa, tách khỏi con người hiện thực thành một lực lượng thần bí",
+          ],
+          answer: ["Ý thức con người hình thành từ lao động sản xuất vật chất"],
+        },
+        {
+          id: 13,
+          type: "tfset",
+          title: "Chỉ ra các phát biểu nào đúng, phát biểu nào sai:",
+          statements: [
+            {
+              text: "Bản chất của ý thức theo quan điểm của chủ nghĩa duy vật biện chứng là sự phản ánh sáng tạo hiện thực khách quan vào bộ óc con người",
+              answer: true,
+            },
+            {
+              text: "Bản chất của ý thức là năng lực của mọi dạng vật chất",
+              answer: false,
+            },
+            {
+              text: "Bản chất của ý thức là hình ảnh phản chiếu về thế giới khách quan",
+              answer: false,
+            },
+            {
+              text: "Bản chất của ý thức theo quan điểm của chủ nghĩa duy vật biện chứng là sự phản ánh hiện thực khách quan vào bộ óc con người",
+              answer: false,
+            },
+          ],
+        },
+        {
+          id: 14,
+          type: "drag_groups",
+          title:
+            "Kéo thả nội dung vào nhóm quan niệm đúng/sai về bản chất ý thức",
+          groups: {
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, tính sáng tạo của ý thức thể hiện:":
+              [
+                "Khả năng tiếp nhận và xử lí thông tin",
+                "Biến các đối tượng vật chất được phản ánh thành hình ảnh tinh thần trong đầu óc con người",
+              ],
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, ý thức có thể tạo ra:":
+              ["Tri thức mới, sự vật mới dựa trên hiện thực khách quan đã có"],
+          },
+          items: [
+            "Là năng lực của mọi dạng vật chất",
+            "Tri thức mới, sự vật mới dựa trên hiện thực khách quan đã có",
+            "Là hình ảnh phản chiếu về thế giới khách quan",
+            "Biến các đối tượng vật chất được phản ánh thành hình ảnh tinh thần trong đầu óc con người",
+            "Khả năng tiếp nhận và xử lí thông tin",
+          ],
+        },
+        {
+          id: 15,
+          type: "single",
+          title:
+            "Đâu là quan điểm của chủ nghĩa duy vật biện chứng về bản chất của ý thức?",
+          options: [
+            "Ý thức là sự phản ánh hiện thực khách quan vào bộ óc con người",
+            "Ý thức là sự phản ánh sáng tạo hiện thực khách quan vào bộ óc con người",
+            "Ý thức là năng lực của mọi dạng vật chất",
+            "Ý thức là hình ảnh phản chiếu về thế giới khách quan",
+          ],
+          answer: [
+            "Ý thức là sự phản ánh sáng tạo hiện thực khách quan vào bộ óc con người",
+          ],
+        },
+        {
+          id: 16,
+          type: "multi",
+          title:
+            "Khẳng định nào sau đây là SAI về tình hình triết học và khoa học đầu thế kỷ XX? (Chọn 2 đáp án)",
+          options: [
+            "Nhiều nhà khoa học đã trượt từ chủ nghĩa duy vật máy móc sang chủ nghĩa tương đối rồi rơi vào chủ nghĩa duy tâm",
+            "Những phát hiện mới về nguyên tử đã chứng minh tính đúng đắn của chủ nghĩa duy tâm",
+            "Chủ nghĩa duy vật siêu hình đã đủ khả năng giải thích các phát hiện mới của khoa học tự nhiên",
+            "Cuộc khủng hoảng trong vật lý học là minh chứng cho sự sụp đổ của chủ nghĩa duy vật nói chung",
+          ],
+          answer: [
+            "Những phát hiện mới về nguyên tử đã chứng minh tính đúng đắn của chủ nghĩa duy tâm",
+            "Chủ nghĩa duy vật siêu hình đã đủ khả năng giải thích các phát hiện mới của khoa học tự nhiên",
+          ],
+        },
+        {
+          id: 17,
+          type: "multi",
+          title:
+            "Định nghĩa vật chất của V.I. Lênin trong bối cảnh khoa học hiện đại: (Chọn 2 đáp án)",
+          options: [
+            "Vẫn giữ nguyên giá trị khoa học và triết học",
+            "Đã trở nên không còn phù hợp với các phát hiện khoa học mới",
+            "Chỉ có giá trị trong phạm vi triết học mà không có ý nghĩa đối với khoa học thực nghiệm",
+            "Được củng cố thêm bởi những thành tựu của khoa học tự nhiên và xã hội hiện đại",
+          ],
+          answer: [
+            "Vẫn giữ nguyên giá trị khoa học và triết học",
+            "Được củng cố thêm bởi những thành tựu của khoa học tự nhiên và xã hội hiện đại",
+          ],
+        },
+        {
+          id: 18,
+          type: "single",
+          title:
+            'Luận điểm cho: "tồn tại tức là được cảm giác" là của ai và thuộc lập trường triết học nào?',
+          options: [
+            "Của Hêghen, thuộc lập trường của chủ nghĩa duy tâm khách quan",
+            "Của Béc-cơ-li, thuộc lập trường chủ nghĩa duy tâm chủ quan",
+            "Của Pla-tôn, thuộc lập trường chủ nghĩa duy tâm khách quan",
+            "Của A-ri-xtốt, thuộc lập trường chủ nghĩa duy vật",
+          ],
+          answer: [
+            "Của Béc-cơ-li, thuộc lập trường chủ nghĩa duy tâm chủ quan",
+          ],
+        },
+        {
+          id: 19,
+          type: "single",
+          title:
+            "Định nghĩa vật chất của V.I. Lênin đã góp phần như thế nào trong việc thống nhất hai bộ phận của triết học Mác - Lênin?",
+          options: [
+            "Góp phần hợp nhất chủ nghĩa duy vật với chủ nghĩa duy tâm",
+            "Làm rõ mối liên hệ giữa phép biện chứng và chủ nghĩa duy vật lịch sử",
+            "Thống nhất chủ nghĩa duy vật biện chứng với chủ nghĩa duy vật lịch sử thành một hệ thống lý luận",
+            "Phân tách rõ ràng giữa tự nhiên và xã hội trong nghiên cứu triết học",
+          ],
+          answer: [
+            "Thống nhất chủ nghĩa duy vật biện chứng với chủ nghĩa duy vật lịch sử thành một hệ thống lý luận",
+          ],
+        },
+        {
+          id: 20,
+          type: "drag_groups",
+          title: "Kéo thả các khái niệm vào nhóm Ý thức / Vật chất",
+          groups: {
+            "Trong nguồn gốc xã hội của ý thức, ngôn ngữ là hệ thống tín hiệu gì?":
+              ["Tín hiệu vật chất mang nội dung ý thức"],
+            "Vật chất là một phạm trù triết học dùng để chỉ:": [
+              "Thực tại khách quan",
+            ],
+          },
+          items: [
+            "Xã hội loài người",
+            "Tín hiệu tri thức",
+            "Tín hiệu vật chất mang nội dung ý thức",
+            "Giới tự nhiên",
+            "Tín hiệu truyền thông tin",
+            "Thực tại khách quan",
+            "Thế giới khách quan",
+          ],
+        },
+        {
+          id: 21,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, quá trình hình thành ý thức là quá trình nào?",
+          options: [
+            "Tiếp thu sự tác động của thế giới bên ngoài",
+            "Sáng tạo thuần tuý trong tư duy con người",
+            "Hoạt động chủ động cải tạo thế giới và phản ánh sáng tạo thế giới",
+            "Ý thức là sự phản ánh hiện thực khách quan vào bộ óc con người",
+          ],
+          answer: [
+            "Hoạt động chủ động cải tạo thế giới và phản ánh sáng tạo thế giới",
+          ],
+        },
+        {
+          id: 22,
+          type: "multi",
+          title: "Điều khẳng định nào sau đây là sai? (Chọn 2 đáp án)",
+          options: [
+            "Chủ nghĩa duy vật biện chứng cho rằng động vật bậc cao chưa có ý thức",
+            "Chủ nghĩa duy vật biện chứng cho rằng động vật bậc cao cũng có ý thức",
+            "Chủ nghĩa duy vật biện chứng cho rằng chỉ có con người mới có ý thức",
+            "Chủ nghĩa duy vật đều cho ý thức có nguồn gốc xã hội và nguồn gốc kinh tế",
+          ],
+          answer: [
+            "Chủ nghĩa duy vật biện chứng cho rằng động vật bậc cao cũng có ý thức",
+            "Chủ nghĩa duy vật đều cho ý thức có nguồn gốc xã hội và nguồn gốc kinh tế",
+          ],
+        },
+        {
+          id: 23,
+          type: "single",
+          title:
+            "Trường phái triết học nào coi ý thức là hình ảnh chủ quan về thế giới khách quan?",
+          options: [
+            "Chủ nghĩa duy tâm chủ quan",
+            "Chủ nghĩa duy tâm khách quan",
+            "Chủ nghĩa duy vật biện chứng",
+            "Chủ nghĩa duy vật siêu hình",
+          ],
+          answer: ["Chủ nghĩa duy vật biện chứng"],
+        },
+        {
+          id: 24,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, hình thức vận động nào là cao nhất?",
+          options: [
+            "Là vận động của các hình thái kinh tế - xã hội",
+            "Là vận động của các thể tự trong trong lịch sử",
+            "Là vận động của các hạt trong kinh tế",
+            "Là vận động của các hạt trong sản xuất",
+          ],
+          answer: ["Là vận động của các hình thái kinh tế - xã hội"],
+        },
+        {
+          id: 25,
+          type: "single",
+          title:
+            "Theo V.I.Lênin những phát minh của khoa học tự nhiên cuối thế kỷ XIX đầu thế kỷ XX đã làm tiêu tan cái gì?",
+          options: [
+            "Tiêu tan giới hạn hiểu biết trước đây về vật chất",
+            "Ý thức tiêu tan",
+            "Tiêu tan dạng tồn tại cụ thể của vật chất",
+            "Tiêu tan vật chất nói chung",
+          ],
+          answer: ["Tiêu tan giới hạn hiểu biết trước đây về vật chất"],
+        },
+        {
+          id: 26,
+          type: "single",
+          title: "Chọn câu trả lời đúng theo quan điểm duy vật biện chứng:",
+          options: [
+            "Ý thức của con người là hiện tượng bẩm sinh",
+            "Ý thức, tinh thần vốn của con người đã bị trừu tượng hóa, tách khỏi con người hiện thực thành một lực lượng thần bí",
+            "Ý thức con người hình thành từ lao động sản xuất vật chất",
+            "Ý thức có nguồn gốc từ mọi dạng vật chất giống như gan tiết ra mật",
+          ],
+          answer: ["Ý thức con người hình thành từ lao động sản xuất vật chất"],
+        },
+        {
+          id: 27,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, nguồn gốc của ý thức là:",
+          options: [
+            "Nguồn gốc tự nhiên và nguồn gốc nhận thức",
+            "Nguồn gốc kinh tế và nguồn gốc văn hóa",
+            "Nguồn gốc xã hội và nguồn gốc kinh tế",
+            "Nguồn gốc tự nhiên và nguồn gốc xã hội",
+          ],
+          answer: ["Nguồn gốc tự nhiên và nguồn gốc xã hội"],
+        },
+        {
+          id: 28,
+          type: "multi",
+          title: "Khẳng định nào sau đây là sai? (Chọn 2 đáp án sai)",
+          options: [
+            "Chủ nghĩa duy vật cho rằng ý thức con người độc lập với thế giới vật chất và người có ý thức là người có ý chí",
+            "Chủ nghĩa duy vật biện chứng cho rằng nguồn gốc của ý thức con người là vật chất",
+            "Chủ nghĩa duy vật biện chứng cho rằng động vật bậc cao chưa có ý thức",
+            "Chủ nghĩa duy vật biện chứng cho rằng đặc trưng của ý thức là con người mới có ý thức",
+          ],
+          answer: [
+            "Chủ nghĩa duy vật biện chứng cho rằng đặc trưng của ý thức là con người mới có ý thức",
+            "Chủ nghĩa duy vật biện chứng cho rằng nguồn gốc của ý thức con người là vật chất",
+          ],
+        },
+        {
+          id: 29,
+          type: "multi",
+          title:
+            "Yếu tố nào sau đây là đặc trưng riêng của ý thức con người mà trí tuệ nhân tạo không có? (Chọn 2 đáp án đúng)",
+          options: [
+            "Khả năng xử lí số liệu nhanh chóng",
+            "Phản ánh năng động, sáng tạo hiện thực khách quan thông qua hoạt động nhận thức và thực tiễn",
+            "Là sự phản ánh hiện thực khách quan vào bộ óc con người nhưng có sự sáng tạo, cải biến của chủ thể nhận thức",
+            "Khả năng lưu trữ thông tin lâu dài",
+          ],
+          answer: [
+            "Phản ánh năng động, sáng tạo hiện thực khách quan thông qua hoạt động nhận thức và thực tiễn",
+            "Là sự phản ánh hiện thực khách quan vào bộ óc con người nhưng có sự sáng tạo, cải biến của chủ thể nhận thức",
+          ],
+        },
+      ];
+
+      // Export nếu cần (bỏ hoặc bật tuỳ project)
+      // export default BANK;
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  {
+                    class: "pill",
+                    draggable: true,
+                    dataset: { txt: item, qi },
+                  },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+            const cardId = p.closest(".card") ? p.closest(".card").id : "";
+            e.dataTransfer.setData("text/card", cardId);
+          });
+        });
+
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+
+            const currentCard = area.closest(".card");
+            if (!currentCard) return;
+
+            // Chỉ xóa pill trong card hiện tại
+            const old = currentCard.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) => {
+              ev.dataTransfer.setData("text/plain", txt);
+              const cardId = pill.closest(".card")
+                ? pill.closest(".card").id
+                : "";
+              ev.dataTransfer.setData("text/card", cardId);
+            });
+
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) => {
+            const user = (ans[g] || []).map((x) => String(x).trim());
+            const expected = arr.map((x) => String(x).trim());
+            if (user.length !== expected.length) return false;
+            return expected.every((it) => user.includes(it));
+          });
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>

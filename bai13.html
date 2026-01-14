@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 9</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 9</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      //BANK
+      const BANK = [
+        {
+          id: 1,
+          type: "drag_groups",
+          title:
+            "Kéo thả đáp án vào ô tương ứng để hoàn thiện định nghĩa về giai cấp của Lênin",
+          groups: {
+            "“Người ta gọi giai cấp, những tập đoàn to lớn, khác nhau về địa vị của họ trong một hệ thống sản xuất xã hội nhất định trong lịch sử, về quan hệ của họ đối với những ______ (thường thì những quan hệ này được pháp luật quy định và thừa nhận), về vai trò của họ trong tổ chức lao động xã hội, và do đó khác nhau về cách thức hưởng thụ phần của cải xã hội ít hay nhiều mà họ được hưởng”":
+              ["Tư liệu sản xuất"],
+          },
+          items: [
+            "Kiến trúc thượng tầng",
+            "Quan hệ sản xuất",
+            "Lực lượng sản xuất",
+            "Cơ sở hạ tầng",
+            "Quan hệ sở hữu",
+            "Tư liệu sản xuất",
+          ],
+        },
+        {
+          id: 2,
+          type: "drag_groups",
+          title: "Kéo thả đáp án đúng vào ô tương ứng",
+          groups: {
+            "“Giai cấp là những tập đoàn người mà tập đoàn này có thể _____ của tập đoàn khác, do chỗ các tập đoàn đó có địa vị khác nhau trong một chế độ kinh tế xã hội nhất định”":
+              ["Chiếm đoạt lao động"],
+          },
+          items: [
+            "Chiếm đoạt nguồn vốn",
+            "Chiếm hữu vốn",
+            "Chiếm đoạt vị trí",
+            "Sở hữu tư liệu lao động",
+            "Chiếm đoạt lao động",
+          ],
+        },
+        {
+          id: 3,
+          type: "drag_groups",
+          title:
+            "Kéo thả các đáp án khớp với các phát biểu từ 1-4 về trái dưới đây",
+          groups: {
+            "Thị tộc": [
+              "Các thành viên trong thị tộc đều tiến hành lao động chung, đều bình đẳng về quyền lợi và nghĩa vụ",
+            ],
+            "Dân tộc": [
+              "Là một cộng đồng người ổn định trên một lãnh thổ thống nhất",
+            ],
+            "Bộ tộc": [
+              "Là hình thức cộng đồng người hình thành khi xã hội có sự phân chia thành giai cấp, hình thành cùng với chế độ chiếm hữu nô lệ",
+            ],
+            "Bộ lạc": [
+              "Bao gồm những thị tộc có quan hệ cùng huyết thống hoặc các thị tộc có quan hệ hôn nhân liên kết với nhau",
+            ],
+          },
+          items: [
+            "Các thành viên trong thị tộc đều tiến hành lao động chung, đều bình đẳng về quyền lợi và nghĩa vụ",
+            "Là một cộng đồng người ổn định trên một lãnh thổ thống nhất",
+            "Là hình thức cộng đồng người hình thành khi xã hội có sự phân chia thành giai cấp, hình thành cùng với chế độ chiếm hữu nô lệ",
+            "Bao gồm những thị tộc có quan hệ cùng huyết thống hoặc các thị tộc có quan hệ hôn nhân liên kết với nhau",
+          ],
+        },
+        {
+          id: 4,
+          type: "single",
+          title: "Dân tộc hiểu theo nghĩa là quốc gia – dân tộc, bao gồm:",
+          options: [
+            "Một số dân tộc",
+            "Một bộ phận nhân dân",
+            "Toàn bộ nhân dân một nước",
+            "Tất cả các dân tộc thiểu số",
+          ],
+          answer: ["Toàn bộ nhân dân một nước"],
+        },
+        {
+          id: 5,
+          type: "single",
+          title:
+            "Sự phát triển của lịch sử xã hội, thứ tự sự phát triển các hình thức cộng đồng người là:",
+          options: [
+            "Bộ lạc – Bộ tộc – Thị tộc – Dân tộc",
+            "Thị tộc – Bộ lạc – Liên minh thị tộc - Bộ tộc - Dân tộc",
+            "Thị tộc – Bộ lạc – Bộ tộc - Dân tộc",
+            "Bộ tộc – Thị tộc – Bộ lạc - Dân tộc",
+          ],
+          answer: ["Thị tộc – Bộ lạc – Bộ tộc - Dân tộc"],
+        },
+        {
+          id: 6,
+          type: "drag_groups",
+          title: "Kéo thả đáp án đúng vào ô trống",
+          groups: {
+            "“Đại hội XII khẳng định “Đoàn kết các dân tộc có vị trí _____ trong sự nghiệp cách mạng ở nước ta”.”":
+              ["Chiến lược"],
+          },
+          items: ["Nhất thời", "Quan trọng", "Sách lược", "Chiến lược"],
+        },
+        {
+          id: 7,
+          type: "multi",
+          title:
+            "Cuộc đấu tranh giai cấp ở Việt Nam hiện nay đang được diễn ra trong điều kiện mới với những thuận lợi rất cơ bản. Đó là: (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Giai cấp công nhân Việt Nam trở thành giai cấp lãnh đạo",
+            "Tầng lớp trí thức ngày càng phát triển đóng vai trò là lực lượng nòng cốt sáng tạo và truyền bá tri thức",
+            "Giai cấp nông dân Việt Nam đã và đang đóng vai trò quan trọng trong việc nâng cao chất lượng cuộc sống của toàn xã hội",
+            "Khối liên minh giai cấp công nhân – nông dân – trí thức dưới sự lãnh đạo của Đảng được củng cố vững chắc",
+          ],
+          answer: [
+            "Giai cấp công nhân Việt Nam trở thành giai cấp lãnh đạo",
+            "Khối liên minh giai cấp công nhân – nông dân – trí thức dưới sự lãnh đạo của Đảng được củng cố vững chắc",
+          ],
+        },
+        {
+          id: 8,
+          type: "single",
+          title:
+            "Vấn đề xét đến cùng chi phối sự vận động, phát triển của một giai cấp là:",
+          options: [
+            "Hệ tư tưởng",
+            "Lợi ích cơ bản",
+            "Đường lối tổ chức",
+            "Đường lối chính trị của giai cấp thống trị",
+          ],
+          answer: ["Lợi ích cơ bản"],
+        },
+        {
+          id: 9,
+          type: "multi",
+          title:
+            "Một giai cấp chỉ thực sự thực hiện được quyền thống trị của nó đối với toàn thể xã hội khi nào? (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Nắm được tư liệu sản xuất chủ yếu",
+            "Nắm được quyền lực nhà nước",
+            "Là giai cấp tiến bộ và có hệ tư tưởng khoa học",
+            "Nắm được nguồn lực tài chính trong xã hội",
+          ],
+          answer: [
+            "Nắm được tư liệu sản xuất chủ yếu",
+            "Nắm được quyền lực nhà nước",
+          ],
+        },
+        {
+          id: 10,
+          type: "multi",
+          title:
+            "Tìm các ý đúng về vai trò của đấu tranh giai cấp trong lịch sử nhân loại? (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Đấu tranh giai cấp cải tạo xã hội, xóa bỏ các lực lượng xã hội phản động",
+            "Đấu tranh giai cấp thực hiện cải tạo chính bản thân các giai cấp cách mạng",
+            "Lật đổ ách thống trị của giai cấp không cơ bản trong xã hội",
+            "Đấu tranh giai cấp là động lực sâu xa của sự phát triển xã hội",
+          ],
+          answer: [
+            "Đấu tranh giai cấp cải tạo xã hội, xóa bỏ các lực lượng xã hội phản động",
+            "Đấu tranh giai cấp thực hiện cải tạo chính bản thân các giai cấp cách mạng",
+          ],
+        },
+        {
+          id: 11,
+          type: "drag_groups",
+          title: "Kéo thả đáp án vào các cột 1-4 tương ứng",
+          groups: {
+            "Tầng lớp trung gian": ["Giới tu hành"],
+            "Giai cấp cơ bản của xã hội phong kiến": ["Giai cấp nông dân"],
+            "Giai cấp không cơ bản của xã hội phong kiến": ["Nô lệ"],
+            "Giai cấp cơ bản của xã hội tư bản": ["Giai cấp công nhân"],
+          },
+          items: [
+            "Giới tu hành",
+            "Giai cấp nông dân",
+            "Nô lệ",
+            "Giai cấp công nhân",
+          ],
+        },
+        {
+          id: 12,
+          type: "single",
+          title: "Ở các nước phương Tây, dân tộc hình thành trong xã hội nào?",
+          options: [
+            "Tư bản chủ nghĩa",
+            "Cộng sản chủ nghĩa",
+            "Phong kiến",
+            "Chiếm hữu nô lệ",
+          ],
+          answer: ["Tư bản chủ nghĩa"],
+        },
+        {
+          id: 13,
+          type: "multi",
+          title:
+            "Hãy chỉ ra đặc điểm hình thành các dân tộc ở Châu Âu: (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Sự phát triển của các dân tộc gắn liền với cuộc cách mạng tư sản do giai cấp tư sản lãnh đạo",
+            "Sự phát triển của các dân tộc là quá trình liên hợp lại với nhau thành quốc gia thống nhất",
+            "Sự phát triển của các dân tộc gắn liền với phong trào đấu tranh chống chủ nghĩa đế quốc giải phóng dân tộc",
+            "Sự phát triển của các dân tộc gắn liền với quá trình cải tạo tự nhiên",
+          ],
+          answer: [
+            "Sự phát triển của các dân tộc gắn liền với cuộc cách mạng tư sản do giai cấp tư sản lãnh đạo",
+            "Sự phát triển của các dân tộc gắn liền với phong trào đấu tranh chống chủ nghĩa đế quốc giải phóng dân tộc",
+          ],
+        },
+        {
+          id: 14,
+          type: "single",
+          title:
+            "Theo chủ nghĩa Mác-Lênin, giải quyết vấn đề dân tộc phải dựa yếu tố nào?",
+          options: [
+            "Lợi ích trước mắt của dân tộc",
+            "Lợi ích của tầng lớp trí thức",
+            "Lợi ích của giai cấp thống trị",
+            "Lợi ích cơ bản và lâu dài của dân tộc",
+          ],
+          answer: ["Lợi ích cơ bản và lâu dài của dân tộc"],
+        },
+        {
+          id: 15,
+          type: "multi",
+          title:
+            "Tìm các khẳng định đúng về các đặc trưng của dân tộc: (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Dân tộc là một cộng đồng bền vững về chính trị",
+            "Dân tộc là một cộng đồng thống nhất về chính trị",
+            "Dân tộc là một cộng đồng người có một nhà nước và pháp luật thống nhất",
+            "Dân tộc là một cộng đồng người ổn định trên một lãnh thổ thống nhất",
+          ],
+          answer: [
+            "Dân tộc là một cộng đồng người ổn định trên một lãnh thổ thống nhất",
+            "Dân tộc là một cộng đồng người có một nhà nước và pháp luật thống nhất",
+          ],
+        },
+        {
+          id: 16,
+          type: "multi",
+          title:
+            "Kết cấu giai cấp trong xã hội có giai cấp thường gồm: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Các giai cấp đối kháng",
+            "Các giai cấp cơ bản và các giai cấp không cơ bản",
+            "Giai cấp thống trị và giai cấp bị trị",
+            "Tầng lớp trung gian",
+          ],
+          answer: [
+            "Các giai cấp cơ bản và các giai cấp không cơ bản",
+            "Tầng lớp trung gian",
+          ],
+        },
+        {
+          id: 17,
+          type: "multi",
+          title:
+            "Nội dung chủ yếu của cuộc đấu tranh giai cấp ở Việt Nam hiện nay là: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Đấu tranh làm thất bại mọi âm mưu và hành động chống phá của các thế lực thù địch",
+            "Thực hiện công bằng xã hội, chống áp bức, bất công",
+            "Phát triển kinh tế, tạo lập cơ sở vật chất kỹ thuật",
+            "Đẩy mạnh toàn diện công cuộc đổi mới và sự nghiệp công nghiệp hóa, hiện đại hóa đất nước",
+          ],
+          answer: [
+            "Đấu tranh làm thất bại mọi âm mưu và hành động chống phá của các thế lực thù địch",
+            "Thực hiện công bằng xã hội, chống áp bức, bất công",
+          ],
+        },
+        {
+          id: 18,
+          type: "single",
+          title: "Mâu thuẫn đối kháng giữa các giai cấp là do:",
+          options: [
+            "Sự đối lập về lợi ích cơ bản – lợi ích kinh tế",
+            "Sự khác nhau về tư tưởng, lối sống",
+            "Sự khác nhau về mức thu nhập",
+            "Sự khác nhau giữa giàu và nghèo",
+          ],
+          answer: ["Sự đối lập về lợi ích cơ bản – lợi ích kinh tế"],
+        },
+        {
+          id: 19,
+          type: "single",
+          title: "Nguyên nhân trực tiếp của sự ra đời giai cấp trong xã hội?",
+          options: [
+            "Do sự xuất hiện chế độ tư hữu về tư liệu sản xuất",
+            "Do sự chênh lệch về khả năng giữa các tập đoàn người",
+            "Do sự phân hoá giữa giàu và nghèo trong xã hội",
+            "Do sự phát triển lực lượng sản xuất làm xuất hiện “của dư” trong đời",
+          ],
+          answer: ["Do sự xuất hiện chế độ tư hữu về tư liệu sản xuất"],
+        },
+        {
+          id: 20,
+          type: "multi",
+          title:
+            "Nguồn gốc kinh tế của sự vận động và phát triển của hình thái kinh tế - xã hội? Chọn phán đoán sai: (Chọn 3 phán đoán trả lời sai)",
+          options: [
+            "Sự tăng lên không ngừng của năng suất lao động",
+            "Ý muốn của các vĩ nhân, lãnh tụ",
+            "Mâu thuẫn giai cấp trong xã hội có giai cấp",
+            "Mâu thuẫn giữa lực lượng sản xuất với quan hệ sản xuất",
+          ],
+          answer: [
+            "Ý muốn của các vĩ nhân, lãnh tụ",
+            "Sự tăng lên không ngừng của năng suất lao động",
+            "Mâu thuẫn giai cấp trong xã hội có giai cấp",
+          ],
+        },
+        {
+          id: 21,
+          type: "single",
+          title: "Lý luận hình thái kinh tế - xã hội là cơ sở khoa học để:",
+          options: [
+            "Giải thích chính xác và đầy đủ mọi hiện tượng xã hội",
+            "Xác lập phương pháp luận chung ở tầm “duy nhất khoa học” cho mọi quá trình nghiên cứu",
+            "Giải thích đầy đủ mọi hiện tượng xã hội",
+            "Xác lập phương pháp luận khoa học chung nhất để giải thích các hiện tượng xã hội",
+          ],
+          answer: [
+            "Xác lập phương pháp luận khoa học chung nhất để giải thích các hiện tượng xã hội",
+          ],
+        },
+        {
+          id: 22,
+          type: "single",
+          title:
+            "Trong 4 đặc trưng của giai cấp thì đặc trưng nào giữ vai trò chi phối các đặc trưng khác:",
+          options: [
+            "Khác nhau về vai trò trong tổ chức lao động xã hội",
+            "Tập đoàn này có thể chiếm đoạt lao động của tập đoàn khác",
+            "Khác nhau về địa vị trong hệ thống tổ chức xã hội",
+            "Khác nhau về quan hệ sở hữu tư liệu sản xuất xã hội",
+          ],
+          answer: ["Khác nhau về quan hệ sở hữu tư liệu sản xuất xã hội"],
+        },
+        {
+          id: 23,
+          type: "single",
+          title:
+            "Đây là hình thức cộng đồng người hình thành khi xã hội có sự phân chia giai cấp",
+          options: ["Bộ lạc", "Thị tộc", "Dân tộc", "Bộ tộc"],
+          answer: ["Bộ tộc"],
+        },
+        {
+          id: 24,
+          type: "single",
+          title:
+            "Giai cấp thống trị về kinh tế trong xã hội trở thành giai cấp thống trị về chính trị, là nhờ:",
+          options: [
+            "Hệ thống luật pháp",
+            "Nhà nước",
+            "Vị thế chính trị",
+            "Hệ tư tưởng",
+          ],
+          answer: ["Nhà nước"],
+        },
+        {
+          id: 25,
+          type: "multi",
+          title:
+            "Hình thức cộng đồng người bộ tộc tồn tại trong xã hội nào? (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Cộng sản nguyên thủy",
+            "Tư bản chủ nghĩa",
+            "Phong kiến",
+            "Chiếm hữu nô lệ",
+          ],
+          answer: ["Chiếm hữu nô lệ", "Phong kiến"],
+        },
+        {
+          id: 26,
+          type: "drag_groups",
+          title: "Kéo thả các đáp án vào cột tương ứng",
+          groups: {
+            "Sự hình thành và phát triển của dân tộc ở Việt Nam:": [
+              "Gắn với quá trình đấu tranh chống ngoại xâm, bảo vệ nền văn hóa dân tộc",
+              "Gắn liền với nhu cầu dựng nước và giữ nước",
+              "Gắn với việc cải tạo thiên nhiên, chống lại sức mạnh của thiên nhiên",
+            ],
+            "Sự hình thành và phát triển của dân tộc ở các nước Châu Âu:": [
+              "Gắn liền với cuộc cách mạng tư sản do giai cấp tư sản lãnh đạo",
+              "Gắn với thời kỳ các dân tộc xã hội chủ nghĩa ra đời",
+              "Gắn liền với phong trào đấu tranh chống chủ nghĩa đế quốc giải phóng dân tộc",
+            ],
+          },
+          items: [
+            "Gắn với quá trình đấu tranh chống ngoại xâm, bảo vệ nền văn hóa dân tộc",
+            "Gắn liền với nhu cầu dựng nước và giữ nước",
+            "Gắn với việc cải tạo thiên nhiên, chống lại sức mạnh của thiên nhiên",
+            "Gắn liền với cuộc cách mạng tư sản do giai cấp tư sản lãnh đạo",
+            "Gắn với thời kỳ các dân tộc xã hội chủ nghĩa ra đời",
+            "Gắn liền với phong trào đấu tranh chống chủ nghĩa đế quốc giải phóng dân tộc",
+          ],
+        },
+        {
+          id: 27,
+          type: "single",
+          title:
+            "Đặc điểm lớn nhất của quá trình phát triển dân tộc tại các nước Trung Quốc, Ấn Độ, Việt Nam, … Chọn đáp án đúng:",
+          options: [
+            "Sự phát triển của các dân tộc gắn liền với nhu cầu phát triển kinh tế",
+            "Sự phát triển của các dân tộc gắn liền với quá trình cải tạo tự nhiên",
+            "Các dân tộc ở các nước này hình thành rất sớm, không gắn với sự ra đời của chủ nghĩa tư bản",
+            "Sự phát triển của các dân tộc gắn liền với cuộc cách mạng tư sản do giai cấp tư sản lãnh đạo",
+          ],
+          answer: [
+            "Các dân tộc ở các nước này hình thành rất sớm, không gắn với sự ra đời của chủ nghĩa tư bản",
+          ],
+        },
+        {
+          id: 28,
+          type: "multi",
+          title:
+            "Dân tộc hiểu theo nghĩa hẹp, bao gồm: (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Tộc người",
+            "Tất cả các dân tộc thiểu số",
+            "Cộng đồng xã hội",
+            "Toàn bộ nhân dân một nước",
+          ],
+          answer: ["Tộc người", "Cộng đồng xã hội"],
+        },
+        {
+          id: 29,
+          type: "single",
+          title: "Xu hướng thứ nhất của sự phát triển dân tộc là:",
+          options: [
+            "Các dân tộc muốn liên hiệp lại với nhau",
+            "Các dân tộc tự quyết định ranh giới lãnh thổ",
+            "Các dân tộc hợp thành quốc gia thống nhất",
+            "Các dân tộc muốn tách ra để thành lập các quốc gia dân tộc độc lập",
+          ],
+          answer: [
+            "Các dân tộc muốn tách ra để thành lập các quốc gia dân tộc độc lập",
+          ],
+        },
+        {
+          id: 30,
+          type: "multi",
+          title:
+            "Em hãy chỉ ra tính đặc thù của quá trình hình thành và phát triển của dân tộc Việt Nam: (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Dân tộc Việt Nam hình thành trong cuộc đấu tranh chống chủ nghĩa đế quốc xâm lược.",
+            "Dân tộc Việt Nam được hình thành do sự đồng hóa các bộ tộc khác nhau thành một dân tộc thống nhất.",
+            "Dân tộc Việt Nam được hình thành gắn liền với nhu cầu dựng nước và giữ nước, với quá trình đấu tranh chống giặc ngoại xâm, bảo vệ nền văn hóa dân tộc.",
+            "Các dân tộc Việt Nam liên kết với nhau để chống lại sức mạnh của giới tự nhiên, cải tạo giới tự nhiên phục vụ nhu cầu của cộng đồng.",
+          ],
+          answer: [
+            "Dân tộc Việt Nam được hình thành gắn liền với nhu cầu dựng nước và giữ nước, với quá trình đấu tranh chống giặc ngoại xâm, bảo vệ nền văn hóa dân tộc.",
+            "Dân tộc Việt Nam được hình thành do sự đồng hóa các bộ tộc khác nhau thành một dân tộc thống nhất.",
+          ],
+        },
+      ];
+      // export default BANK;
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  {
+                    class: "pill",
+                    draggable: true,
+                    dataset: { txt: item, qi },
+                  },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+            const cardId = p.closest(".card") ? p.closest(".card").id : "";
+            e.dataTransfer.setData("text/card", cardId);
+          });
+        });
+
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+
+            const currentCard = area.closest(".card");
+            if (!currentCard) return;
+
+            // Chỉ xóa pill trong card hiện tại
+            const old = currentCard.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) => {
+              ev.dataTransfer.setData("text/plain", txt);
+              const cardId = pill.closest(".card")
+                ? pill.closest(".card").id
+                : "";
+              ev.dataTransfer.setData("text/card", cardId);
+            });
+
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) => {
+            const user = (ans[g] || []).map((x) => String(x).trim());
+            const expected = arr.map((x) => String(x).trim());
+            if (user.length !== expected.length) return false;
+            return expected.every((it) => user.includes(it));
+          });
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>

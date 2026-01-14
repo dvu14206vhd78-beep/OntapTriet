@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 5</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 5</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      //BANK
+      const BANK = [
+        {
+          id: 1,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, luận điểm nào sau đây là sai?",
+          options: [
+            "Thuộc tính của sự vật không phải là cái vốn có của sự vật",
+            "Thuộc tính của sự vật bộc lộ thông qua sự tác động giữa các sự vật",
+            "Thuộc tính của sự vật là những đặc tính vốn có của sự vật",
+            "Mỗi sự vật có nhiều thuộc tính",
+          ],
+          answer: ["Thuộc tính của sự vật không phải là cái vốn có của sự vật"],
+        },
+        {
+          id: 2,
+          type: "single",
+          title:
+            "Câu ca dao: “Một cây làm chẳng nên non; Ba cây chụm lại nên hòn núi cao” thể hiện nội dung quy luật nào của phép biện chứng duy vật?",
+          options: [
+            "Quy luật chất – lượng",
+            "Quy luật mâu thuẫn",
+            "Quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại",
+            "Quy luật phủ định của phủ định",
+          ],
+          answer: [
+            "Quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại",
+          ],
+        },
+        {
+          id: 3,
+          type: "multi",
+          title:
+            "Từ những nội dung quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại, vận dụng trong hoạt động thực tiễn, cần tránh tư tưởng nào? (Chọn 2 đáp án đúng)",
+          options: [
+            "Linh hoạt trong việc lựa chọn thời điểm thay đổi",
+            "Tích cực, chủ động trong việc tạo ra bước nhảy",
+            "Bảo thủ, không dám thực hiện bước nhảy dù lượng đã đủ",
+            "Nôn nóng, muốn thay đổi chất ngay lập tức dù lượng chưa đủ",
+          ],
+          answer: [
+            "Bảo thủ, không dám thực hiện bước nhảy dù lượng đã đủ",
+            "Nôn nóng, muốn thay đổi chất ngay lập tức dù lượng chưa đủ",
+          ],
+        },
+        {
+          id: 4,
+          type: "multi",
+          title:
+            "Ý nghĩa phương pháp luận của quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại, thể hiện ở: (Chọn 2 đáp án đúng)",
+          options: [
+            "Không cần chú ý đến điều kiện chủ quan khi thực hiện bước nhảy",
+            "Thực hiện bước nhảy không cần điều kiện chín muồi",
+            "Cần xác định quy mô và nhịp điệu bước nhảy một cách khách quan, khoa học",
+            "Phải biết tích lũy về lượng để có biến đổi về chất",
+          ],
+          answer: [
+            "Cần xác định quy mô và nhịp điệu bước nhảy một cách khách quan, khoa học",
+            "Phải biết tích lũy về lượng để có biến đổi về chất",
+          ],
+        },
+        {
+          id: 5,
+          type: "single",
+          title:
+            "Nội dung quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại thể hiện:",
+          options: [
+            "Chất mới ra đời sẽ không tiếp tục tác động trở lại duy trì sự thay đổi của lượng",
+            "Chất quyết định lượng một cách tuyệt đối",
+            "Sự thay đổi về chất luôn diễn ra trước sự thay đổi về lượng",
+            "Mọi đối tượng đều là sự thống nhất của hai mặt đối lập chất và lượng",
+          ],
+          answer: [
+            "Mọi đối tượng đều là sự thống nhất của hai mặt đối lập chất và lượng",
+          ],
+        },
+        {
+          id: 6,
+          type: "single",
+          title: "Luận điểm nào sau đây là sai?",
+          options: [
+            "Hai mặt đối lập biện chứng của sự vật liên hệ với nhau tạo thành mâu thuẫn biện chứng",
+            "Ghép hai mặt đối lập lại với nhau là được mâu thuẫn biện chứng",
+            "Không phải ghép bất kì hai mặt đối lập lại với nhau là được mâu thuẫn biện chứng",
+            "Các mặt đối lập liên hệ, tác động qua lại với nhau một cách khách quan",
+          ],
+          answer: [
+            "Ghép hai mặt đối lập lại với nhau là được mâu thuẫn biện chứng",
+          ],
+        },
+        {
+          id: 7,
+          type: "multi",
+          title:
+            "Theo quan điểm duy vật biện chứng, mâu thuẫn biện chứng tồn tại khách quan vì: (Chọn 2 đáp án đúng)",
+          options: [
+            "Vì nó được con người tạo ra để giải thích hiện tượng",
+            "Vì nó xuất hiện trong mọi lĩnh vực tự nhiên, xã hội và tư duy",
+            "Vì nó chỉ tồn tại trong các hiện tượng xã hội phức tạp",
+            "Vì nó nằm trong bản thân sự vật, không phụ thuộc ý muốn con người",
+          ],
+          answer: [
+            "Vì nó xuất hiện trong mọi lĩnh vực tự nhiên, xã hội và tư duy",
+            "Vì nó nằm trong bản thân sự vật, không phụ thuộc ý muốn con người",
+          ],
+        },
+        {
+          id: 8,
+          type: "multi",
+          title: "Thống nhất giữa các mặt đối lập là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Các mặt đối lập cần đến nhau, nương tựa vào nhau, làm tiền đề cho nhau tồn tại",
+            "Sự tác động qua lại theo hướng bài trừ, phủ định lẫn nhau",
+            "Các mặt đối lập tác động ngang nhau",
+            "Sự phát triển diễn ra không ngừng của sự vật, hiện tượng",
+          ],
+          answer: [
+            "Các mặt đối lập cần đến nhau, nương tựa vào nhau, làm tiền đề cho nhau tồn tại",
+            "Sự phát triển diễn ra không ngừng của sự vật, hiện tượng",
+          ],
+        },
+        {
+          id: 9,
+          type: "multi",
+          title:
+            "Theo quy luật thống nhất và đấu tranh của các mặt đối lập, phát triển diễn ra như thế nào? (Chọn 2 đáp án đúng)",
+          options: [
+            "Các mặt đối lập luôn loại trừ nhau, không thể cùng tồn tại trong một sự vật",
+            "Thống nhất và đấu tranh giữa các mặt đối lập là nguồn gốc vận động và phát triển của sự vật",
+            "Phát triển chỉ xảy ra khi loại bỏ hoàn toàn một mặt đối lập",
+            "Phát triển là kết quả của sự đấu tranh và chuyển hóa giữa các mặt đối lập",
+          ],
+          answer: [
+            "Thống nhất và đấu tranh giữa các mặt đối lập là nguồn gốc vận động và phát triển của sự vật",
+            "Phát triển là kết quả của sự đấu tranh và chuyển hóa giữa các mặt đối lập",
+          ],
+        },
+        {
+          id: 10,
+          type: "single",
+          title:
+            "Trong xã hội chiếm hữu nô lệ, mâu thuẫn giữa giai cấp thống trị (giai cấp chủ nô) và giai cấp bị trị (giai cấp nô lệ) là biểu hiện của quy luật nào?",
+          options: [
+            "Quy luật phủ định của phủ định",
+            "Quy luật lượng – chất",
+            "Quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại",
+            "Quy luật thống nhất và đấu tranh giữa các mặt đối lập",
+          ],
+          answer: ["Quy luật thống nhất và đấu tranh giữa các mặt đối lập"],
+        },
+        {
+          id: 11,
+          type: "single",
+          title:
+            "Sự phát triển của xã hội loài người diễn ra bởi sự thay thế lẫn nhau của các hình thái kinh tế - xã hội từ thấp đến cao. Sự thay thế ấy là biểu hiện của quá trình:",
+          options: [
+            "Thống nhất và đấu tranh của các mặt đối lập",
+            "Nhân quả",
+            "Phủ định của phủ định",
+            "Lượng đổi dẫn đến chất đổi",
+          ],
+          answer: ["Phủ định của phủ định"],
+        },
+        {
+          id: 12,
+          type: "single",
+          title:
+            "Từ nội dung quy luật thống nhất và đấu tranh của các mặt đối lập, không nên nóng vội hoặc bảo thủ trong giải quyết mâu thuẫn vì:",
+          options: [
+            "Vì giải quyết mâu thuẫn phải căn cứ vào điều kiện chín muồi",
+            "Vì mâu thuẫn không quan trọng",
+            "Vì mâu thuẫn là hiện tượng tạm thời",
+            "Vì mâu thuẫn luôn tồn tại mãi mãi",
+          ],
+          answer: [
+            "Vì giải quyết mâu thuẫn phải căn cứ vào điều kiện chín muồi",
+          ],
+        },
+        {
+          id: 13,
+          type: "multi",
+          title:
+            "Từ nội dung quy luật phủ định của phủ định, đặc điểm nào sau đây không phải của phủ định biện chứng? (Chọn 2 đáp án đúng)",
+          options: [
+            "Phủ định sạch trơn, không kế thừa",
+            "Làm tiền đề cho sự phát triển tiếp theo",
+            "Có kế thừa những yếu tố tích cực",
+            "Tạo ra kết quả cuối cùng trong quá trình vận động",
+          ],
+          answer: [
+            "Phủ định sạch trơn, không kế thừa",
+            "Tạo ra kết quả cuối cùng trong quá trình vận động",
+          ],
+        },
+        {
+          id: 14,
+          type: "multi",
+          title:
+            "Quá trình xây dựng xã hội chủ nghĩa xã hội “bỏ qua chế độ tư bản chủ nghĩa” ở Việt Nam trên cơ sở vận dụng nội dung quy luật phủ định của phủ định được hiểu như thế nào? (Chọn 2 đáp án đúng)",
+          options: [
+            "Phủ định chủ nghĩa tư bản là quá trình khó khăn, phức tạp",
+            "Phủ định hoàn toàn hình thái kinh tế - xã hội tư bản chủ nghĩa",
+            "Phủ định chủ nghĩa tư bản bằng tư duy siêu hình",
+            "Phủ định chủ nghĩa tư bản là yêu cầu của thực tiễn Việt Nam",
+          ],
+          answer: [
+            "Phủ định chủ nghĩa tư bản là quá trình khó khăn, phức tạp",
+            "Phủ định chủ nghĩa tư bản là yêu cầu của thực tiễn Việt Nam",
+          ],
+        },
+        {
+          id: 15,
+          type: "multi",
+          title:
+            "Vị trí của quy luật phủ định của phủ định trong phép biện chứng duy vật? (Chọn 2 đáp án đúng)",
+          options: [
+            "Chỉ ra cách thức của sự phát triển",
+            "Chỉ ra hình thức của sự phát triển",
+            "Chỉ ra khuynh hướng của sự phát triển",
+            "Chỉ ra nguồn gốc của sự phát triển",
+          ],
+          answer: [
+            "Chỉ ra hình thức của sự phát triển",
+            "Chỉ ra khuynh hướng của sự phát triển",
+          ],
+        },
+        {
+          id: 16,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, luận điểm nào sau đây là sai?",
+          options: [
+            "Không có chất thuần túy bên ngoài sự vật",
+            "Chất là tính quy định vốn có của sự vật",
+            "Chất tồn tại khách quan bên ngoài sự vật",
+            "Chất tồn tại khách quan gắn liền với sự vật",
+          ],
+          answer: ["Chất tồn tại khách quan bên ngoài sự vật"],
+        },
+        {
+          id: 17,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, luận điểm nào sau đây là đúng?",
+          options: [
+            "Sự biến đổi về chất là kết quả sự biến đổi về lượng của sự vật",
+            "Không phải sự biến đổi về chất nào cũng là kết quả của sự biến đổi về lượng",
+            "Phát triển của sự vật chỉ bao hàm sự thay đổi về chất",
+            "Chất không có tác động gì đến sự thay đổi của lượng",
+          ],
+          answer: [
+            "Sự biến đổi về chất là kết quả sự biến đổi về lượng của sự vật",
+          ],
+        },
+        {
+          id: 18,
+          type: "single",
+          title:
+            "Lênin nói quy luật mâu thuẫn có vị trí như thế nào trong phép biện chứng duy vật?",
+          options: [
+            "Vạch ra xu hướng của sự phát triển",
+            "Vạch ra phương thức của sự phát triển",
+            "Là hạt nhân của phép biện chứng duy vật, vạch ra nguồn gốc bên trong của sự vận động và phát triển",
+            "Vạch ra cách thức của sự phát triển",
+          ],
+          answer: [
+            "Là hạt nhân của phép biện chứng duy vật, vạch ra nguồn gốc bên trong của sự vận động và phát triển",
+          ],
+        },
+        {
+          id: 19,
+          type: "multi",
+          title:
+            "Theo quan điểm duy vật biện chứng, nguyên tắc giải quyết mâu thuẫn bằng: (Chọn 2)",
+          options: [
+            "Không điều hòa mâu thuẫn",
+            "Đấu tranh giữa các mặt đối lập",
+            "Áp đặt giải pháp chủ quan",
+            "Bỏ qua điều kiện khách quan",
+          ],
+          answer: [
+            "Không điều hòa mâu thuẫn",
+            "Đấu tranh giữa các mặt đối lập",
+          ],
+        },
+        {
+          id: 20,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, trong phủ định biện chứng, cái mới ra đời như thế nào so với cái cũ?",
+          options: [
+            "Giống hệt cái cũ",
+            "Hoàn toàn khác biệt, không liên quan",
+            "Có kế thừa và cải tạo những yếu tố tích cực",
+            "Luôn kém tiến bộ hơn",
+          ],
+          answer: ["Có kế thừa và cải tạo những yếu tố tích cực"],
+        },
+        {
+          id: 21,
+          type: "single",
+          title:
+            "Quy luật phủ định của phủ định phản ánh đặc điểm nào của sự phát triển?",
+          options: [
+            "Sự vận động theo chu kì khép kín",
+            "Sự phát triển diễn ra theo một cách ngẫu nhiên",
+            "Sự thay đổi không kế thừa từ cái cũ",
+            "Sự phát triển đi lên theo hình xoáy ốc",
+          ],
+          answer: ["Sự phát triển đi lên theo hình xoáy ốc"],
+        },
+        {
+          id: 22,
+          type: "multi",
+          title:
+            "Yếu tố tạo thành mâu thuẫn biện chứng là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Các yếu tố độc lập không liên quan đến nhau",
+            "Các mặt đối lập có khuynh hướng biến đổi trái ngược nhau",
+            "Các bộ phận, thuộc tính cùng tồn tại khách quan trong mỗi sự vật, hiện tượng",
+            "Sự thống nhất tuyệt đối giữa các mặt đối lập",
+          ],
+          answer: [
+            "Các mặt đối lập có khuynh hướng biến đổi trái ngược nhau",
+            "Các bộ phận, thuộc tính cùng tồn tại khách quan trong mỗi sự vật, hiện tượng",
+          ],
+        },
+        {
+          id: 23,
+          type: "multi",
+          title:
+            "Từ nội dung quy luật phủ định của phủ định, kế thừa biện chứng khác với kế thừa siêu hình ở chỗ nào? (Chọn 2 đáp án đúng)",
+          options: [
+            "Giữ nguyên mọi thứ như cũ",
+            "Bổ sung yếu tố hợp lí trong cái mới",
+            "Loại bỏ hoàn toàn cái cũ",
+            "Giữ lại yếu tố tích cực của cái cũ",
+          ],
+          answer: [
+            "Bổ sung yếu tố hợp lí trong cái mới",
+            "Giữ lại yếu tố tích cực của cái cũ",
+          ],
+        },
+        {
+          id: 24,
+          type: "single",
+          title:
+            "Trong hoạt động thực tiễn, sai lầm của sự chủ quan, nóng vội là do không tôn trọng quy luật nào?",
+          options: [
+            "Quy luật chất – lượng",
+            "Quy luật mâu thuẫn",
+            "Quy luật phủ định của phủ định",
+            "Quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại",
+          ],
+          answer: [
+            "Quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại",
+          ],
+        },
+        {
+          id: 25,
+          type: "multi",
+          title:
+            "Từ nội dung quy luật chuyển hóa từ những sự thay đổi về lượng dẫn đến sự thay đổi về chất và ngược lại, bước nhảy là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Là sự thay đổi liên tục không gián đoạn trong quá trình phát triển",
+            "Là bước ngoặt trong quá trình vận động, chấm dứt giai đoạn thay đổi về lượng",
+            "Là giai đoạn chuyển hóa cơ bản về chất do sự thay đổi về lượng trước đó gây ra",
+            "Là sự tích lũy nhỏ nhặt về lượng không dẫn đến sự thay đổi lớn",
+          ],
+          answer: [
+            "Là bước ngoặt trong quá trình vận động, chấm dứt giai đoạn thay đổi về lượng",
+            "Là giai đoạn chuyển hóa cơ bản về chất do sự thay đổi về lượng trước đó gây ra",
+          ],
+        },
+        {
+          id: 26,
+          type: "multi",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, nguồn gốc của sự phát triển là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Lực lượng siêu nhiên",
+            "Sự đấu tranh của các mặt đối lập trong bản thân sự vật",
+            "Ý thức con người",
+            "Nguồn gốc phát triển nằm ngay trong bản thân sự vật",
+          ],
+          answer: [
+            "Sự đấu tranh của các mặt đối lập trong bản thân sự vật",
+            "Nguồn gốc phát triển nằm ngay trong bản thân sự vật",
+          ],
+        },
+        {
+          id: 27,
+          type: "single",
+          title:
+            "Sự tác động theo xu hướng nào thì gọi là sự đấu tranh của các mặt đối lập?",
+          options: [
+            "Nương tựa nhau",
+            "Đấu tranh với nhau",
+            "Ràng buộc nhau",
+            "Phủ định, bài trừ nhau",
+          ],
+          answer: ["Phủ định, bài trừ nhau"],
+        },
+        {
+          id: 28,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, mỗi lần phủ định diễn ra gắn liền với yếu tố nào?",
+          options: [
+            "Sự loại bỏ tất cả yếu tố cũ",
+            "Sự đồng thuận tuyệt đối",
+            "Sự đấu tranh giữa các mặt đối lập",
+            "Sự giữ nguyên trạng thái cũ",
+          ],
+          answer: ["Sự đấu tranh giữa các mặt đối lập"],
+        },
+      ];
+
+      // export default BANK;
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  {
+                    class: "pill",
+                    draggable: true,
+                    dataset: { txt: item, qi },
+                  },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+            const cardId = p.closest(".card") ? p.closest(".card").id : "";
+            e.dataTransfer.setData("text/card", cardId);
+          });
+        });
+
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+
+            const currentCard = area.closest(".card");
+            if (!currentCard) return;
+
+            // Chỉ xóa pill trong card hiện tại
+            const old = currentCard.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) => {
+              ev.dataTransfer.setData("text/plain", txt);
+              const cardId = pill.closest(".card")
+                ? pill.closest(".card").id
+                : "";
+              ev.dataTransfer.setData("text/card", cardId);
+            });
+
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) => {
+            const user = (ans[g] || []).map((x) => String(x).trim());
+            const expected = arr.map((x) => String(x).trim());
+            if (user.length !== expected.length) return false;
+            return expected.every((it) => user.includes(it));
+          });
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>

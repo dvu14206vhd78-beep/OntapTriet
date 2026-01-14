@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 8</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 8</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      //BANK
+      const BANK = [
+        {
+          id: 1,
+          type: "single",
+          title: "Cách viết nào sau đây là đúng:",
+          options: [
+            "Hình thái kinh tế của xã hội",
+            "Hình thái xã hội",
+            "Hình thái kinh tế — xã hội",
+            "Hình thái kinh tế, xã hội",
+          ],
+          answer: ["Hình thái kinh tế — xã hội"],
+        },
+        {
+          id: 2,
+          type: "drag_groups",
+          title: "Kéo thả đáp án đúng vào chỗ trống",
+          groups: {
+            '"Hình thái kinh tế - xã hội là một phạm trù của chủ nghĩa duy vật lịch sử dùng để chỉ xã hội ở từng giai đoạn lịch sử nhất định, với một kiểu ____ đặc trưng cho xã hội đó, phù hợp với một trình độ nhất định của lực lượng sản xuất, và với một kiểu kiến trúc thượng tầng tương ứng được xây dựng trên những quan hệ sản xuất đó".':
+              ["Quan hệ sản xuất"],
+          },
+          items: [
+            "Ý thức xã hội",
+            "Kiến trúc thượng tầng",
+            "Lực lượng sản xuất",
+            "Phương thức sản xuất",
+            "Cơ sở hạ tầng",
+            "Tồn tại xã hội",
+            "Nhà nước",
+            "Quan hệ sản xuất",
+          ],
+        },
+        {
+          id: 3,
+          type: "multi",
+          title:
+            "Khái niệm ý thức xã hội dùng để chỉ: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Được nảy sinh từ tồn tại xã hội và phản ánh tồn tại xã hội trong những giai đoạn nhất định",
+            "Phương diện sinh hoạt vật chất của xã hội",
+            "Những đặc trưng về tâm lý, tính cách của một cộng đồng dân tộc",
+            "Phương diện sinh hoạt tinh thần của đời sống xã hội",
+          ],
+          answer: [
+            "Được nảy sinh từ tồn tại xã hội và phản ánh tồn tại xã hội trong những giai đoạn nhất định",
+            "Phương diện sinh hoạt tinh thần của đời sống xã hội",
+          ],
+        },
+        {
+          id: 4,
+          type: "multi",
+          title:
+            "Các yếu tố cấu thành tồn tại xã hội bao gồm: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Phương thức sản xuất",
+            "Điều kiện tự nhiên - hoàn cảnh địa lý",
+            "Lực lượng sản xuất",
+            "Kiến trúc thượng tầng",
+          ],
+          answer: [
+            "Phương thức sản xuất",
+            "Điều kiện tự nhiên - hoàn cảnh địa lý",
+          ],
+        },
+        {
+          id: 5,
+          type: "single",
+          title:
+            "Theo quan điểm duy vật lịch sử, yếu tố cơ bản nhất tạo thành điều kiện sinh hoạt vật chất của xã hội là các yếu tố thuộc về:",
+          options: [
+            "Phương thức sản xuất ra của cải vật chất",
+            "Không có yếu tố nào là cơ bản nhất mà tùy thuộc các điều kiện lịch sử cụ thể khác nhau",
+            "Điều kiện dân cư",
+            "Điều kiện tự nhiên",
+          ],
+          answer: ["Phương thức sản xuất ra của cải vật chất"],
+        },
+        {
+          id: 6,
+          type: "single",
+          title:
+            "C. Mác dự báo tri thức trở thành lực lượng sản xuất trực tiếp hiện nay đang được thực tiễn của cuộc cách mạng chuyển đổi số, thời đại trí tuệ nhân tạo xác nhận tính đúng đắn. Điều này thể hiện:",
+          options: [
+            "Ý thức xã hội thường lạc hậu hơn tồn tại xã hội",
+            "Ý thức xã hội có tính kế thừa tồn tại xã hội",
+            "Ý thức xã hội có thể vượt trước tồn tại xã hội",
+            "Ý thức xã hội tác động trở lại tồn tại xã hội",
+          ],
+          answer: ["Ý thức xã hội có thể vượt trước tồn tại xã hội"],
+        },
+        {
+          id: 7,
+          type: "multi",
+          title:
+            "Các tính chất nào sau đây biểu hiện tính độc lập tương đối của ý thức xã hội? (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Tính lệ thuộc",
+            "Tính lạc hậu",
+            "Tính tích cực sáng tạo",
+            "Tính kế thừa",
+          ],
+          answer: ["Tính lạc hậu", "Tính kế thừa"],
+        },
+        {
+          id: 8,
+          type: "multi",
+          title:
+            "Theo quan điểm triết học của Mác - Lênin, lựa chọn phương án đúng về đặc điểm hệ tư tưởng? (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Hệ tư tưởng là hệ thống những quan điểm, hệ thống hóa, khái quát hóa các kinh nghiệm xã hội để hình thành nên những quan điểm, những tư tưởng về chính trị, pháp luật, triết học, đạo đức",
+            "Tất cả hệ tư tưởng đều là hệ tư tưởng khoa học",
+            "Hệ tư tưởng không ảnh hưởng đến sự phát triển của khoa học. Hệ tư tưởng ra đời trực tiếp từ tâm lý xã hội, là sự cô đọng của tâm lý xã hội",
+            "Hệ tư tưởng là giai đoạn phát triển cao hơn của ý thức xã hội, là sự nhận thức lý luận về tồn tại xã hội.",
+          ],
+          answer: [
+            "Hệ tư tưởng là hệ thống những quan điểm, hệ thống hóa, khái quát hóa các kinh nghiệm xã hội để hình thành nên những quan điểm, những tư tưởng về chính trị, pháp luật, triết học, đạo đức",
+            "Hệ tư tưởng là giai đoạn phát triển cao hơn của ý thức xã hội, là sự nhận thức lý luận về tồn tại xã hội.",
+          ],
+        },
+        {
+          id: 9,
+          type: "single",
+          title:
+            "Ý thức xã hội gồm các hình thái ý thức xã hội cơ bản nào sau đây?",
+          options: [
+            "Ý thức chính trị, ý thức pháp quyền, ý thức đạo đức, ý thức thẩm mỹ, ý thức tôn giáo, ý thức khoa học, ý thức triết học.",
+            "Ý thức chính trị, ý thức pháp quyền, ý thức văn hóa, ý thức môi trường, ý thức tôn giáo, ý thức khoa học, ý thức triết học.",
+            "Ý thức chính trị, ý thức pháp quyền, ý thức đạo đức, ý thức dân tộc, ý thức tôn giáo, ý thức khoa học, ý thức triết học.",
+            "Ý thức chính trị, ý thức pháp quyền, ý thức đạo đức, ý thức văn hóa, ý thức tôn giáo, ý thức khoa học, ý thức triết học.",
+          ],
+          answer: [
+            "Ý thức chính trị, ý thức pháp quyền, ý thức đạo đức, ý thức thẩm mỹ, ý thức tôn giáo, ý thức khoa học, ý thức triết học.",
+          ],
+        },
+        {
+          id: 10,
+          type: "single",
+          title: "Đâu là nhận định SAI về ý thức xã hội?",
+          options: [
+            "Ý thức xã hội có thể vượt trước tồn tại xã hội.",
+            "Ý thức xã hội có tính độc lập tương đối đối với tồn tại xã hội.",
+            "Ý thức xã hội luôn lạc hậu hơn tồn tại xã hội.",
+            "Ý thức xã hội có thể tác động trở lại tồn tại xã hội.",
+          ],
+          answer: ["Ý thức xã hội luôn lạc hậu hơn tồn tại xã hội."],
+        },
+        {
+          id: 11,
+          type: "multi",
+          title:
+            "Nguồn gốc kinh tế của sự vận động và phát triển của hình thái kinh tế - xã hội? (Chọn 3 phán đoán trả lời sai)",
+          options: [
+            "Sự tăng lên không ngừng của năng suất lao động",
+            "Mâu thuẫn giai cấp trong xã hội có giai cấp",
+            "Mâu thuẫn giữa lực lượng sản xuất với quan hệ sản xuất",
+            "Ý muốn của các vĩ nhân, lãnh tụ",
+          ],
+          answer: [
+            "Sự tăng lên không ngừng của năng suất lao động",
+            "Mâu thuẫn giai cấp trong xã hội có giai cấp",
+            "Ý muốn của các vĩ nhân, lãnh tụ",
+          ],
+        },
+        {
+          id: 12,
+          type: "single",
+          title:
+            "Nhân tố quyết định xu hướng phát triển của các hình thái kinh tế - xã hội là:",
+          options: [
+            "Ý thức của giai cấp nắm quyền lực nhà nước",
+            "Điều kiện khách quan và chủ quan của mỗi xã hội",
+            "Quy luật khách quan",
+            "Ý chí của nhân dân",
+          ],
+          answer: ["Quy luật khách quan"],
+        },
+        {
+          id: 13,
+          type: "drag_groups",
+          title:
+            "Kéo thả đáp án đúng vào chỗ trống để hoàn thiện khẳng định sau của Mác",
+          groups: {
+            "“Sự phát triển của các hình thái kinh tế - xã hội là một quá trình ______”.":
+              ["Lịch sử - tự nhiên"],
+          },
+          items: [
+            "Lịch sử của các dân tộc",
+            "Lịch sử khách quan",
+            "Lịch sử tất yếu theo quy luật",
+            "Lịch sử đi lên",
+            "Lịch sử của các nước châu Âu",
+            "Lịch sử - tự nhiên",
+          ],
+        },
+        {
+          id: 14,
+          type: "multi",
+          title:
+            "Lựa chọn 2 đáp án để hoàn thiện định nghĩa về kiến trúc thượng tầng là? (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Hệ tư tưởng của giai cấp thống trị",
+            "Toàn bộ những thiết chế xã hội tương ứng",
+            "Toàn bộ những quan điểm chính trị, pháp quyền, đạo đức, triết học, tôn giáo",
+            "Toàn bộ những quan điểm của xã hội",
+          ],
+          answer: [
+            "Toàn bộ những thiết chế xã hội tương ứng",
+            "Toàn bộ những quan điểm chính trị, pháp quyền, đạo đức, triết học, tôn giáo",
+          ],
+        },
+        {
+          id: 15,
+          type: "single",
+          title:
+            "Sau khi học xong lý thuyết về hình thái kinh tế – xã hội do C. Mác đề xướng, em hãy cho biết lý thuyết hình thái kinh tế - xã hội đã khắc phục được những hạn chế cơ bản nào trong các quan niệm về xã hội đã từng có trước đây?",
+          options: [
+            "Quan niệm duy tâm và tôn giáo",
+            "Quan niệm trừu tượng, duy vật tầm thường và phi lịch sử",
+            "Quan niệm duy tâm khách quan và tôn giáo, huyền thoại",
+            "Quan niệm siêu hình và duy tâm, tôn giáo",
+          ],
+          answer: ["Quan niệm trừu tượng, duy vật tầm thường và phi lịch sử"],
+        },
+        {
+          id: 16,
+          type: "multi",
+          title:
+            "Đặc điểm của ý thức xã hội thông thường: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Phản ánh trực tiếp đời sống hàng ngày",
+            "Có tính chỉnh thể, hệ thống",
+            "Rất phong phú sinh động",
+            "Phản ánh gián tiếp hiện thực và rất phong phú sinh động",
+          ],
+          answer: [
+            "Phản ánh trực tiếp đời sống hàng ngày",
+            "Rất phong phú sinh động",
+          ],
+        },
+        {
+          id: 17,
+          type: "multi",
+          title:
+            "Thực chất của việc bỏ qua giai đoạn phát triển tư bản chủ nghĩa ở nước ta là gì? (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Bỏ qua các giai đoạn phát triển tuần tự như các nước tư bản chủ nghĩa Tây Âu",
+            "Bỏ qua lực lượng sản xuất, quan hệ sản xuất và kiến trúc thượng tầng tư bản chủ nghĩa",
+            "Bỏ qua sự thống trị của cơ sở hạ tầng và kiến trúc thượng tầng tư bản chủ nghĩa",
+            "Bỏ qua toàn bộ hệ thống kinh tế tư bản chủ nghĩa",
+          ],
+          answer: [
+            "Bỏ qua sự thống trị của cơ sở hạ tầng và kiến trúc thượng tầng tư bản chủ nghĩa",
+            "Bỏ qua các giai đoạn phát triển tuần tự như các nước tư bản chủ nghĩa Tây Âu",
+          ],
+        },
+        {
+          id: 18,
+          type: "multi",
+          title:
+            "Trong thời kỳ quá độ lên chủ nghĩa xã hội ở Việt Nam hiện nay, vẫn tồn tại tư tưởng trọng nam khinh nữ - tư tưởng đặc trưng của thời kỳ phong kiến. Điều này là do: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Do sự tác động lẫn nhau của các hình thái ý thức xã hội",
+            "Do sức mạnh của thói quen, tập quán, truyền thống",
+            "Do điều kiện tồn tại xã hội phát triển quá nhanh",
+            "Do tính bảo thủ của hình thái ý thức đạo đức",
+          ],
+          answer: [
+            "Do sức mạnh của thói quen, tập quán, truyền thống",
+            "Do tính bảo thủ của hình thái ý thức đạo đức",
+          ],
+        },
+        {
+          id: 19,
+          type: "single",
+          title:
+            "Mối quan hệ giữa ý thức xã hội và ý thức cá nhân là biểu thị của mối quan hệ:",
+          options: [
+            "Nội dung và hình thức",
+            "Bản chất và hiện tượng",
+            "Cái chung và cái riêng",
+            "Cái chung và cái đơn nhất",
+          ],
+          answer: ["Cái chung và cái riêng"],
+        },
+        {
+          id: 20,
+          type: "single",
+          title:
+            "Quá trình 'lịch sử – tự nhiên' của sự phát triển các hình thái kinh tế – xã hội là quá trình phát triển theo:",
+          options: [
+            "Ý niệm tuyệt đối",
+            "Ý muốn chủ quan của con người",
+            "Quy luật tự nhiên",
+            "Quy luật khách quan của xã hội",
+          ],
+          answer: ["Quy luật khách quan của xã hội"],
+        },
+        {
+          id: 21,
+          type: "drag_groups",
+          title: "Kéo thả đáp án đúng vào chỗ trống trong câu sau",
+          groups: {
+            "Quá trình lịch sử - tự nhiên của sự phát triển xã hội chẳng những diễn ra bằng con đường _____ mà còn bao hàm cả sự bỏ qua trong những điều kiện lịch sử nhất định, hoặc một vài hình thái kinh tế - xã hội nhất định.":
+              ["Phát triển tuần tự"],
+          },
+          items: [
+            "Phát triển",
+            "Phát triển từ từ",
+            "Phát triển rút ngắn",
+            "Phát triển nhảy vọt",
+            "Phát triển tuần tự",
+          ],
+        },
+        {
+          id: 22,
+          type: "multi",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật lịch sử, nguyên nhân tính lạc hậu của ý thức xã hội? (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Do ý thức xã hội có tính kế thừa",
+            "Do ý thức xã hội không phản ánh kịp sự phát triển của cuộc sống",
+            "Do ý thức xã hội phản ánh trực tiếp tồn tại xã hội",
+            "Do sức ỳ của tâm lý xã hội",
+          ],
+          answer: [
+            "Do ý thức xã hội không phản ánh kịp sự phát triển của cuộc sống",
+            "Do sức ỳ của tâm lý xã hội",
+          ],
+        },
+        {
+          id: 23,
+          type: "single",
+          title:
+            "Lựa chọn phương án đúng theo quan điểm triết học Mác - Lênin về đặc điểm tâm lý xã hội:",
+          options: [
+            "Tâm lý xã hội là sự phản ánh gián tiếp có tính tự phát thường ghi lại những mặt bề ngoài tồn tại xã hội.",
+            "Tâm lý xã hội mang tính phong phú và phức tạp, nhưng không tuân theo các quy luật tâm lý.",
+            "Tâm lý xã hội không có vai trò quan trọng trong ý thức xã hội.",
+            "Tâm lý xã hội là sự phản ánh một cách trực tiếp và tự phát những điều kiện sinh hoạt hàng ngày của con người, nên nó chỉ ghi lại những gì dễ thấy, những gì nằm trên bề mặt của tồn tại xã hội",
+          ],
+          answer: [
+            "Tâm lý xã hội là sự phản ánh một cách trực tiếp và tự phát những điều kiện sinh hoạt hàng ngày của con người, nên nó chỉ ghi lại những gì dễ thấy, những gì nằm trên bề mặt của tồn tại xã hội",
+          ],
+        },
+        {
+          id: 24,
+          type: "single",
+          title:
+            "Trong các hình thái ý thức xã hội sau, hình thái ý thức xã hội nào tác động đến kinh tế một cách trực tiếp:",
+          options: [
+            "Ý thức đạo đức",
+            "Ý thức pháp quyền",
+            "Ý thức chính trị",
+            "Ý thức thẩm mỹ",
+          ],
+          answer: ["Ý thức chính trị"],
+        },
+        {
+          id: 25,
+          type: "single",
+          title: "Lý luận hình thái kinh tế - xã hội là cơ sở khoa học để:",
+          options: [
+            "Giải thích đầy đủ mọi hiện tượng xã hội.",
+            "Xác lập phương pháp luận khoa học chung nhất để giải thích các hiện tượng xã hội.",
+            "Xác lập phương pháp luận chung ở tầm 'duy nhất khoa học' cho mọi quá trình nghiên cứu.",
+            "Giải thích chính xác và đầy đủ mọi hiện tượng xã hội",
+          ],
+          answer: [
+            "Xác lập phương pháp luận khoa học chung nhất để giải thích các hiện tượng xã hội.",
+          ],
+        },
+        {
+          id: 26,
+          type: "multi",
+          title:
+            "Mỗi hình thái kinh tế - xã hội đều được cấu thành từ các nhân tố: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Lực lượng sản xuất",
+            "Phương thức sản xuất",
+            "Quan hệ kinh tế",
+            "Kiến trúc thượng tầng.",
+          ],
+          answer: ["Lực lượng sản xuất", "Kiến trúc thượng tầng."],
+        },
+        {
+          id: 27,
+          type: "single",
+          title:
+            "Theo C.Mác, về đại thể, quá trình phát triển tuần tự của xã hội loài người đã lần lượt trải qua các phương thức sản xuất:",
+          options: [
+            "Nguyên thủy, Á châu, cổ đại, phong kiến và tư sản hiện đại",
+            "Á châu, cổ đại, phong kiến và tư sản hiện đại",
+            "Nô lệ, phong kiến, tư sản và xã hội chủ nghĩa",
+            "Cộng sản nguyên thủy, chiếm hữu nô lệ, phong kiến, tư sản chủ nghĩa và cộng sản chủ nghĩa",
+          ],
+          answer: [
+            "Cộng sản nguyên thủy, chiếm hữu nô lệ, phong kiến, tư sản chủ nghĩa và cộng sản chủ nghĩa",
+          ],
+        },
+        {
+          id: 28,
+          type: "multi",
+          title:
+            "Muốn nhận thức và cải tạo xã hội cũ, xây dựng xã hội mới phải tác động vào những yếu tố nào? (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Quan hệ xã hội",
+            "Tồn tại xã hội",
+            "Kiến trúc thượng tầng",
+            "Phương thức sản xuất",
+          ],
+          answer: ["Quan hệ xã hội", "Kiến trúc thượng tầng"],
+        },
+        {
+          id: 29,
+          type: "multi",
+          title:
+            "Lựa chọn phương án SAI về vai trò của tồn tại xã hội trong quan hệ biện chứng với ý thức xã hội theo quan điểm của chủ nghĩa Mác - Lênin: (Chọn 2 phương án SAI)",
+          options: [
+            "Tồn tại xã hội có vai trò quyết định đối với các hình thái ý thức xã hội một cách đơn giản, trực tiếp, không qua các khâu trung gian.",
+            "Ý thức xã hội không phụ thuộc một cách thụ động vào tồn tại xã hội.",
+            "Tồn tại xã hội quyết định ý thức xã hội.",
+            "Khi tồn tại xã hội đã thay đổi thì toàn bộ các yếu tố cấu thành ý thức xã hội biến đổi ngay lập tức.",
+          ],
+          answer: [
+            "Tồn tại xã hội có vai trò quyết định đối với các hình thái ý thức xã hội một cách đơn giản, trực tiếp, không qua các khâu trung gian.",
+            "Khi tồn tại xã hội đã thay đổi thì toàn bộ các yếu tố cấu thành ý thức xã hội biến đổi ngay lập tức.",
+          ],
+        },
+        {
+          id: 30,
+          type: "multi",
+          title:
+            "C. Mác viết: 'Tôi coi sự phát triển của những hình thái kinh tế — xã hội là một quá trình lịch sử — tự nhiên', theo nghĩa: (Chọn 2 phương án đúng nhất)",
+          options: [
+            "Sự phát triển của các hình thái kinh tế — xã hội ngoài tuân theo ý chí của lãnh tụ",
+            "Sự phát triển của các hình thái kinh tế — xã hội tuân theo các quy luật chung",
+            "Sự phát triển của các hình thái kinh tế — xã hội tuân theo quy luật khách quan của xã hội",
+            "Sự phát triển của các hình thái kinh tế — xã hội cũng giống như sự phát triển của tự nhiên không phụ thuộc vào ý muốn chủ quan của con người",
+          ],
+          answer: [
+            "Sự phát triển của các hình thái kinh tế — xã hội tuân theo quy luật khách quan của xã hội",
+            "Sự phát triển của các hình thái kinh tế — xã hội cũng giống như sự phát triển của tự nhiên không phụ thuộc vào ý muốn chủ quan của con người",
+          ],
+        },
+      ];
+      // export default BANK;
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  {
+                    class: "pill",
+                    draggable: true,
+                    dataset: { txt: item, qi },
+                  },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+            const cardId = p.closest(".card") ? p.closest(".card").id : "";
+            e.dataTransfer.setData("text/card", cardId);
+          });
+        });
+
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+
+            const currentCard = area.closest(".card");
+            if (!currentCard) return;
+
+            // Chỉ xóa pill trong card hiện tại
+            const old = currentCard.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) => {
+              ev.dataTransfer.setData("text/plain", txt);
+              const cardId = pill.closest(".card")
+                ? pill.closest(".card").id
+                : "";
+              ev.dataTransfer.setData("text/card", cardId);
+            });
+
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) => {
+            const user = (ans[g] || []).map((x) => String(x).trim());
+            const expected = arr.map((x) => String(x).trim());
+            if (user.length !== expected.length) return false;
+            return expected.every((it) => user.includes(it));
+          });
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>

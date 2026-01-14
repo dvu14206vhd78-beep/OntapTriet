@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 6</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 6</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      //BANK
+      const BANK = [
+        {
+          id: 1,
+          type: "multi",
+          title:
+            "Phản ánh tích cực, sáng tạo thế giới vật chất vào bộ óc con người là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Quá trình phức tạp, làm nảy sinh và giải quyết mâu thuẫn",
+            "Quá trình diễn ra ở mọi sự vật, hiện tượng",
+            "Quá trình máy móc đơn giản, thụ động và nhất thời",
+            "Quá trình có phát triển, bổ sung và hoàn thiện",
+          ],
+          answer: [
+            "Quá trình phức tạp, làm nảy sinh và giải quyết mâu thuẫn",
+            "Quá trình có phát triển, bổ sung và hoàn thiện",
+          ],
+        },
+
+        {
+          id: 2,
+          type: "tfset",
+          title: "Chỉ ra các phát biểu nào đúng, phát biểu nào sai:",
+          statements: [
+            {
+              text: "Theo quan điểm của chủ nghĩa duy vật biện chứng, nhận thức kinh nghiệm là nhận thức dựa trên sự quan sát trực tiếp các sự vật, hiện tượng hay các thí nghiệm, thực nghiệm khoa học",
+              answer: true,
+            },
+            {
+              text: "Nếu nhiều người cùng có chung một trải nghiệm thì điều đó chắc chắn đúng",
+              answer: false,
+            },
+            {
+              text: "Nhận thức kinh nghiệm là nền tảng ban đầu cho quá trình hình thành tri thức của con người",
+              answer: true,
+            },
+            {
+              text: "Nhận thức kinh nghiệm luôn đúng vì nó dựa trên những gì ta đã qua",
+              answer: false,
+            },
+          ],
+        },
+
+        {
+          id: 3,
+          type: "tfset",
+          title: "Chỉ ra các phát biểu nào đúng, phát biểu nào sai:",
+          statements: [
+            { text: "Thực tiễn là tiêu chuẩn của chân lý", answer: true },
+            { text: "Thực tiễn là một loại nhận thức độc lập", answer: false },
+            { text: "Thực tiễn là mục đích của nhận thức", answer: true },
+            { text: "Thực tiễn là cơ sở của nhận thức", answer: true },
+          ],
+        },
+
+        {
+          id: 4,
+          type: "single",
+          title: "Trong nhận thức lý tính, hình thức nào là cao nhất?",
+          options: ["Tri giác", "Phán đoán", "Khái niệm", "Suy lý"],
+          answer: ["Suy lý"],
+        },
+
+        {
+          id: 5,
+          type: "multi",
+          title: "Tri giác là hình thức nhận thức nào? (Chọn 2 đáp án đúng)",
+          options: [
+            "Phản ánh thuộc tính riêng lẻ của sự vật",
+            "Phản ánh trực tiếp sự vật qua các giác quan con người",
+            "Phản ánh một cách tổng hợp các thuộc tính của sự vật",
+            "Phản ánh sự vật trong trạng thái tĩnh",
+          ],
+          answer: [
+            "Phản ánh trực tiếp sự vật qua các giác quan con người",
+            "Phản ánh một cách tổng hợp các thuộc tính của sự vật",
+          ],
+        },
+
+        {
+          id: 6,
+          type: "single",
+          title: "Tri giác khác với cảm giác ở điểm nào?",
+          options: [
+            "Là hình ảnh trừu tượng của sự vật",
+            "Tổng hợp của nhiều cảm giác, phản ánh sự vật trọn vẹn hơn",
+            "Không liên quan đến giác quan",
+            "Không phản ánh sự vật",
+          ],
+          answer: ["Tổng hợp của nhiều cảm giác, phản ánh sự vật trọn vẹn hơn"],
+        },
+
+        {
+          id: 7,
+          type: "multi",
+          title: "Hình thức của tư duy trừu tượng là: (Chọn 2 đáp án đúng)",
+          options: ["Biểu tượng", "Tri giác", "Suy lý", "Khái niệm"],
+          answer: ["Suy lý", "Khái niệm"],
+        },
+
+        {
+          id: 8,
+          type: "multi",
+          title:
+            "Trong quá trình nhận thức, thực tiễn có vai trò gì? (Chọn 2 đáp án đúng)",
+          options: [
+            "Là động lực, mục đích và khâu kiểm tra chân lý",
+            "Là giai đoạn cuối cùng và không lặp lại",
+            "Không liên quan đến lý tính",
+            "Là cơ sở của nhận thức",
+          ],
+          answer: [
+            "Là động lực, mục đích và khâu kiểm tra chân lý",
+            "Là cơ sở của nhận thức",
+          ],
+        },
+
+        {
+          id: 9,
+          type: "multi",
+          title:
+            "Vì sao nhận thức lý tính có thể xa rời hiện thực? (Chọn 2 đáp án đúng)",
+          options: [
+            "Vì có thể tách rời thực tiễn",
+            "Vì phản ánh gián tiếp và khái quát",
+            "Vì chỉ dựa vào cảm giác",
+            "Vì không dựa vào giác quan",
+          ],
+          answer: [
+            "Vì có thể tách rời thực tiễn",
+            "Vì phản ánh gián tiếp và khái quát",
+          ],
+        },
+
+        {
+          id: 10,
+          type: "multi",
+          title:
+            "Mối quan hệ giữa nhận thức cảm tính và lý tính là gì? (Chọn 2 đáp án đúng)",
+          options: [
+            "Để đối lập nhau hoàn toàn",
+            "Bổ sung cho nhau",
+            "Thống nhất với nhau",
+            "Cái này thay thế cái kia",
+          ],
+          answer: ["Bổ sung cho nhau", "Thống nhất với nhau"],
+        },
+
+        {
+          id: 11,
+          type: "single",
+          title: "Vì sao nhận thức lý tính cần gắn liền với thực tiễn?",
+          options: [
+            "Vì thực tiễn tạo ra mọi hình thức nhận thức",
+            "Vì nhận thức lý tính không thể tồn tại độc lập",
+            "Vì thực tiễn là mục đích duy nhất của nhận thức",
+            "Vì lý tính có nguy cơ xa rời hiện thực nếu không được kiểm tra bởi thực tiễn",
+          ],
+          answer: [
+            "Vì lý tính có nguy cơ xa rời hiện thực nếu không được kiểm tra bởi thực tiễn",
+          ],
+        },
+
+        {
+          id: 12,
+          type: "single",
+          title:
+            "Trong con đường biện chứng của nhận thức chân lý, ba yếu tố nào là các giai đoạn chính?",
+          options: [
+            "Cảm giác – Tri giác – Biểu tượng",
+            "Trực quan sinh động – Tư duy trừu tượng – Thực tiễn",
+            "Trực giác – Lý trí – Trải nghiệm",
+            "Khái niệm – Phán đoán – Suy lý",
+          ],
+          answer: ["Trực quan sinh động – Tư duy trừu tượng – Thực tiễn"],
+        },
+
+        {
+          id: 13,
+          type: "single",
+          title:
+            "Nếu tuyệt đối hóa vai trò của nhận thức cảm tính và phủ nhận vai trò của nhận thức lý tính sẽ dẫn đến quan điểm nào?",
+          options: [
+            "Chủ nghĩa duy lý",
+            "Chủ nghĩa duy cảm",
+            "Chủ nghĩa kinh nghiệm",
+            "Chủ nghĩa thực chứng",
+          ],
+          answer: ["Chủ nghĩa duy cảm"],
+        },
+
+        {
+          id: 14,
+          type: "multi",
+          title:
+            "Nhận định nào sau đây đúng về vai trò của nhận thức lý tính đối với nhận thức cảm tính? (Chọn 2 đáp án đúng)",
+          options: [
+            "Giúp con người nhận thức sâu sắc hơn về sự vật",
+            "Là khâu trung gian giữa cảm giác và biểu tượng",
+            "Giúp con người nhận thức bản chất của sự vật",
+            "Là hình thức cảm tính gián tiếp của sự vật",
+          ],
+          answer: [
+            "Giúp con người nhận thức sâu sắc hơn về sự vật",
+            "Giúp con người nhận thức bản chất của sự vật",
+          ],
+        },
+
+        {
+          id: 15,
+          type: "single",
+          title:
+            "Nhận định nào sau đây thể hiện đúng mối quan hệ giữa nhận thức và thực tiễn?",
+          options: [
+            "Thực tiễn và nhận thức là hai quá trình hoàn toàn độc lập",
+            "Thực tiễn kiểm nghiệm, hoàn thiện và thúc đẩy nhận thức phát triển sâu sắc hơn",
+            "Nhận thức không cần kiểm nghiệm thực tiễn",
+            "Nhận thức phát triển tách rời thực tiễn",
+          ],
+          answer: [
+            "Thực tiễn kiểm nghiệm, hoàn thiện và thúc đẩy nhận thức phát triển sâu sắc hơn",
+          ],
+        },
+
+        {
+          id: 16,
+          type: "multi",
+          title: "Hình thức của nhận thức cảm tính gồm: (Chọn 2 đáp án đúng)",
+          options: ["Phán đoán", "Khái niệm", "Cảm giác", "Biểu tượng"],
+          answer: ["Cảm giác", "Biểu tượng"],
+        },
+
+        {
+          id: 17,
+          type: "single",
+          title: "Khái niệm là hình thức nhận thức nào?",
+          options: [
+            "Nhận thức thông thường",
+            "Nhận thức cảm tính",
+            "Nhận thức kinh nghiệm",
+            "Nhận thức lý tính",
+          ],
+          answer: ["Nhận thức lý tính"],
+        },
+
+        {
+          id: 18,
+          type: "multi",
+          title:
+            "Theo chủ nghĩa duy vật biện chứng, nhận thức là một quá trình như thế nào? (Chọn 2 đáp án đúng)",
+          options: [
+            "Đơn giản và ngừng phát triển",
+            "Đơn giản và bất biến",
+            "Phức tạp và luôn phát triển",
+            "Diễn ra theo đường xoáy ốc",
+          ],
+          answer: ["Phức tạp và luôn phát triển", "Diễn ra theo đường xoáy ốc"],
+        },
+
+        {
+          id: 19,
+          type: "single",
+          title: "Cảm giác là hình thức đầu tiên của quá trình nhận thức nào?",
+          options: [
+            "Nhận thức lý tính",
+            "Nhận thức khoa học",
+            "Nhận thức kinh nghiệm",
+            "Nhận thức cảm tính",
+          ],
+          answer: ["Nhận thức cảm tính"],
+        },
+
+        {
+          id: 20,
+          type: "single",
+          title: "Giai đoạn đầu tiên trong quá trình nhận thức là gì?",
+          options: [
+            "Thực tiễn",
+            "Tư duy trừu tượng",
+            "Nhận thức lý tính",
+            "Nhận thức cảm tính",
+          ],
+          answer: ["Nhận thức cảm tính"],
+        },
+
+        {
+          id: 21,
+          type: "multi",
+          title:
+            "Phán đoán là hình thức nào của tư duy trừu tượng? (Chọn 2 đáp án đúng)",
+          options: [
+            "Phản ánh trực tiếp sự vật",
+            "Phản ánh khái quát sự vật",
+            "Phản ánh gián tiếp sự vật",
+            "Phản ánh cảm tính sự vật",
+          ],
+          answer: ["Phản ánh khái quát sự vật", "Phản ánh gián tiếp sự vật"],
+        },
+
+        {
+          id: 22,
+          type: "single",
+          title: "Trong quá trình nhận thức, hình thức nào xuất hiện trước?",
+          options: ["Cảm giác", "Suy lý", "Phán đoán", "Khái niệm"],
+          answer: ["Cảm giác"],
+        },
+
+        {
+          id: 23,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, kết quả của nhận thức kinh nghiệm là gì?",
+          options: [
+            "Tri thức thực nghiệm khoa học hoặc tri thức khái quát bản chất sự vật",
+            "Những tri thức kinh nghiệm thông thường hoặc tri thức mang tính quy luật",
+            "Những tri thức kinh nghiệm thông thường hoặc tri thức thực nghiệm khoa học",
+            "Những tri thức kinh nghiệm thông thường hoặc tri thức khái quát bản chất sự vật",
+          ],
+          answer: [
+            "Những tri thức kinh nghiệm thông thường hoặc tri thức thực nghiệm khoa học",
+          ],
+        },
+
+        {
+          id: 24,
+          type: "multi",
+          title:
+            "Nguyên tắc xây dựng lý luận nhận thức của chủ nghĩa duy vật biện chứng là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Thừa nhận sự vật khách quan tác động lên người và độc lập với ý thức con người",
+            "Cảm giác, tri giác, ý thức có chúng là hình ảnh của thế giới khách quan",
+            "Con người nhận thức được hệ người sinh động của sự vật hiện tượng, không nhận thức được bản chất của chúng",
+            "Ý thức con người có vai trò quyết định và chi phối thế giới khách quan",
+          ],
+          answer: [
+            "Thừa nhận sự vật khách quan tác động lên người và độc lập với ý thức con người",
+            "Cảm giác, tri giác, ý thức có chúng là hình ảnh của thế giới khách quan",
+          ],
+        },
+
+        {
+          id: 25,
+          type: "multi",
+          title: "Khách thể của nhận thức là gì? (Chọn 2 đáp án đúng)",
+          options: [
+            "Hiện thực khách quan",
+            "Thế giới vật chất",
+            "Tri giác của con người",
+            "Tư tưởng của con người",
+          ],
+          answer: ["Hiện thực khách quan", "Thế giới vật chất"],
+        },
+
+        {
+          id: 26,
+          type: "single",
+          title:
+            "Theo chủ nghĩa duy vật biện chứng, nguồn gốc của nhận thức là:",
+          options: [
+            "Thế giới ý niệm",
+            "Bản thân con người",
+            "Thế giới vật chất và ý niệm tuyệt đối",
+            "Thế giới khách quan",
+          ],
+          answer: ["Thế giới khách quan"],
+        },
+
+        {
+          id: 27,
+          type: "single",
+          title: "Thực tiễn không bao gồm dạng hoạt động nào sau đây?",
+          options: [
+            "Hoạt động chính trị xã hội",
+            "Hoạt động sản xuất vật chất",
+            "Hoạt động thực nghiệm khoa học",
+            "Hoạt động tư duy lý tính",
+          ],
+          answer: ["Hoạt động tư duy lý tính"],
+        },
+      ];
+
+      // export default BANK;
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  {
+                    class: "pill",
+                    draggable: true,
+                    dataset: { txt: item, qi },
+                  },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+            const cardId = p.closest(".card") ? p.closest(".card").id : "";
+            e.dataTransfer.setData("text/card", cardId);
+          });
+        });
+
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+
+            const currentCard = area.closest(".card");
+            if (!currentCard) return;
+
+            // Chỉ xóa pill trong card hiện tại
+            const old = currentCard.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) => {
+              ev.dataTransfer.setData("text/plain", txt);
+              const cardId = pill.closest(".card")
+                ? pill.closest(".card").id
+                : "";
+              ev.dataTransfer.setData("text/card", cardId);
+            });
+
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) => {
+            const user = (ans[g] || []).map((x) => String(x).trim());
+            const expected = arr.map((x) => String(x).trim());
+            if (user.length !== expected.length) return false;
+            return expected.every((it) => user.includes(it));
+          });
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>

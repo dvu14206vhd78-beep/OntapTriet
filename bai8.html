@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 4</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 4</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      //BANK
+      const BANK = [
+        {
+          id: 1,
+          type: "single",
+          title:
+            "Nguyên lí cơ bản của phép biện chứng duy vật là nguyên lí nào?",
+          options: [
+            "Nguyên lí về tính liên tục và tính gián đoạn của thế giới vật chất",
+            "Nguyên lí về mối liên hệ phổ biến và về sự phát triển",
+            "Nguyên lí về sự tồn tại khách quan của vật chất",
+            "Nguyên lí về sự vận động và đứng im của các vật chất",
+          ],
+          answer: ["Nguyên lí về mối liên hệ phổ biến và về sự phát triển"],
+        },
+        {
+          id: 2,
+          type: "multi",
+          title:
+            "Điền cụm từ thích hợp vào chỗ trống để hoàn chỉnh khái niệm ‘liên hệ’ trong triết học: Liên hệ là phạm trù triết học chỉ … giữa các sự vật, hiện tượng hay giữa các mặt của một hiện tượng trong thế giới (Chọn 2 đáp án đúng)",
+          options: [
+            "Sự tác động qua lại, sự chuyển hóa lẫn nhau",
+            "Sự ràng buộc",
+            "Sự quy định",
+            "Sự di chuyển",
+          ],
+          answer: [
+            "Sự tác động qua lại, sự chuyển hóa lẫn nhau",
+            "Sự quy định",
+          ],
+        },
+        {
+          id: 3,
+          type: "single",
+          title:
+            "Luận điểm sau đây về nguồn gốc của sự phát triển thuộc lập trường triết học nào: “Mâu thuẫn tồn tại khách quan trong chính sự vật quy định sự phát triển của sự vật”.",
+          options: [
+            "Chủ nghĩa duy tâm chủ quan",
+            "Chủ nghĩa duy vật siêu hình",
+            "Chủ nghĩa duy vật biện chứng",
+            "Chủ nghĩa duy tâm khách quan",
+          ],
+          answer: ["Chủ nghĩa duy vật biện chứng"],
+        },
+        {
+          id: 4,
+          type: "single",
+          title:
+            "Trong những luận điểm sau, đâu là định nghĩa về sự phát triển theo quan điểm của chủ nghĩa duy vật biện chứng?",
+          options: [
+            "Phát triển là phạm trù chỉ sự liên hệ giữa các sự vật",
+            "Nguyện vọng, ý chí của con người tự nó tác động đến sự phát triển",
+            "Phát triển là phạm trù chỉ quá trình vận động tiến lên từ thấp đến cao, từ đơn giản đến phức tạp, từ kém hoàn thiện đến hoàn thiện hơn của các sự vật",
+            "Phát triển là phạm trù chỉ sự vận động của sự vật",
+          ],
+          answer: [
+            "Phát triển là phạm trù chỉ quá trình vận động tiến lên từ thấp đến cao, từ đơn giản đến phức tạp, từ kém hoàn thiện đến hoàn thiện hơn của các sự vật",
+          ],
+        },
+        {
+          id: 5,
+          type: "multi",
+          title:
+            "Theo quan điểm duy vật biện chứng, tính khách quan của sự phát triển được thể hiện ở: (Chọn 2 đáp án là đúng)",
+          options: [
+            "Sự phát triển không phụ thuộc vào ý thức con người",
+            "Sự phát triển là do sự thay đổi về lượng của sự vật gây nên",
+            "Sự phát triển do lực lượng siêu nhiên quyết định",
+            "Nguồn gốc phát triển nằm ngay trong bản thân sự vật",
+          ],
+          answer: [
+            "Sự phát triển không phụ thuộc vào ý thức con người",
+            "Nguồn gốc phát triển nằm ngay trong bản thân sự vật",
+          ],
+        },
+        {
+          id: 6,
+          type: "multi",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, sự phát triển có những đặc điểm: (Chọn 2 đáp án đúng)",
+          options: [
+            "Phát triển chỉ là tăng, giảm đơn thuần về mặt lượng, mà không có sự biến đổi về chất",
+            "Chỉ là sự tăng, giảm về lượng",
+            "Phát triển bao hàm cả trong nó những quanh co phức tạp nhất định",
+            "Diễn ra theo đường xoáy ốc",
+          ],
+          answer: [
+            "Phát triển bao hàm cả trong nó những quanh co phức tạp nhất định",
+            "Diễn ra theo đường xoáy ốc",
+          ],
+        },
+        {
+          id: 7,
+          type: "multi",
+          title:
+            "Vận dụng quan điểm toàn diện và quan điểm phát triển trong việc đánh giá thành công của mỗi người, chúng ta nên: (Chọn 2 đáp án trả lời đúng)",
+          options: [
+            "Đánh giá người đó trong mối quan hệ với nhiều khía cạnh của cuộc sống",
+            "Bỏ qua yếu tố may mắn và hoàn cảnh xã hội",
+            "Nhìn vào thành tích hiện tại",
+            "Xem xét sự phát triển của người đó qua các giai đoạn khác nhau của cuộc đời",
+          ],
+          answer: [
+            "Đánh giá người đó trong mối quan hệ với nhiều khía cạnh của cuộc sống",
+            "Xem xét sự phát triển của người đó qua các giai đoạn khác nhau của cuộc đời",
+          ],
+        },
+        {
+          id: 8,
+          type: "single",
+          title:
+            "Đâu là quan điểm của chủ nghĩa duy vật biện chứng về mối quan hệ giữa cái chung và cái riêng?",
+          options: [
+            "Không có cái chung tồn tại thuần túy ngoài cái riêng, cái chung tồn tại thông qua cái riêng",
+            "Cái riêng không bao chứa cái chung nào",
+            "Cái riêng tồn tại khách quan không bao chứa cái chung",
+            "Cái chung tồn tại khách quan, bên ngoài cái riêng",
+          ],
+          answer: [
+            "Không có cái chung tồn tại thuần túy ngoài cái riêng, cái chung tồn tại thông qua cái riêng",
+          ],
+        },
+        {
+          id: 9,
+          type: "single",
+          title:
+            "Luận điểm sau đây là trường phái triết học nào: Mối liên hệ nhân quả tồn tại khách quan phổ biến và tất yếu trong thế giới vật chất.",
+          options: [
+            "Chủ nghĩa duy tâm khách quan",
+            "Chủ nghĩa duy vật siêu hình",
+            "Chủ nghĩa duy vật biện chứng",
+            "Chủ nghĩa duy tâm chủ quan",
+          ],
+          answer: ["Chủ nghĩa duy vật biện chứng"],
+        },
+        {
+          id: 10,
+          type: "single",
+          title:
+            "Điền cụm từ thích hợp vào chỗ trống của câu sau để được khái niệm ngẫu nhiên: “Ngẫu nhiên là phạm trù triết học dùng để chỉ ..(1).., do nguyên nhân, ..(2).. quy định nên có thể xuất hiện, có thể không xuất hiện; có thể xuất hiện thế này, hoặc có thể xuất hiện thế khác”.",
+          options: [
+            "1-mối liên hệ bên ngoài, 2-mối liên hệ ngẫu nhiên",
+            "1- Mối liên hệ không bản chất, 2- Hoàn cảnh bên ngoài",
+            "1- nguyên nhân, 2- hoàn cảnh bên ngoài",
+            "1- mối liên hệ bên ngoài, 2- mối liên hệ bên trong",
+          ],
+          answer: ["1- Mối liên hệ không bản chất, 2- Hoàn cảnh bên ngoài"],
+        },
+        {
+          id: 11,
+          type: "multi",
+          title:
+            "Theo quan điểm duy vật biện chứng, vận dụng trong nhận thức và hoạt động thực tiễn phải dựa vào cái chung vì: (Chọn 2 đáp án đúng)",
+          options: [
+            "Vì cái chung là bản chất, sâu sắc, chi phối cái riêng",
+            "Vì cái chung luôn đúng trong mọi hoàn cảnh",
+            "Vì cái chung mang tính khách quan",
+            "Vì cái chung dễ hiểu và dễ áp dụng hơn cái riêng",
+          ],
+          answer: [
+            "Vì cái chung là bản chất, sâu sắc, chi phối cái riêng",
+            "Vì cái chung mang tính khách quan",
+          ],
+        },
+        {
+          id: 12,
+          type: "tfset",
+          title: "Chỉ ra các luận điểm nào đúng, luận điểm nào sai:",
+          statements: [
+            {
+              text: "Một nguyên nhân có thể gây ra nhiều kết quả khác nhau tùy thuộc vào hoàn cảnh cụ thể",
+              answer: true,
+            },
+            {
+              text: "Một kết quả chỉ có thể được gây nên do các nguyên nhân khác nhau",
+              answer: false,
+            },
+            {
+              text: "Nguyên nhân giống nhau trong những điều kiện giống nhau thì kết quả về cơ bản giống nhau",
+              answer: true,
+            },
+            {
+              text: "Một nguyên nhân nhất định trong những điều kiện hoàn cảnh nhất định chỉ có thể gây ra kết quả nhất định",
+              answer: true,
+            },
+          ],
+        },
+        {
+          id: 13,
+          type: "tfset",
+          title: "Chỉ ra các phát biểu nào đúng, phát biểu nào sai:",
+          statements: [
+            {
+              text: "Chủ nghĩa duy vật biện chứng khẳng định chỉ có một số sự vật nhất định mới tồn tại trong mối liên hệ với nhau, mà còn độc lập",
+              answer: false,
+            },
+            {
+              text: "Chủ nghĩa duy vật biện chứng khẳng định mọi sự vật đều tồn tại trong mối liên hệ với các sự vật khác",
+              answer: true,
+            },
+            {
+              text: "Chủ nghĩa duy vật biện chứng khẳng định nguồn gốc mối liên hệ giữa các sự vật và hiện tượng là do tính thống nhất vật chất của thế giới",
+              answer: true,
+            },
+            {
+              text: "Chủ nghĩa duy vật biện chứng khẳng định mối liên hệ giữa các sự vật là kết quả của sự tác động qua lại và chuyển hóa lẫn nhau",
+              answer: true,
+            },
+          ],
+        },
+        {
+          id: 14,
+          type: "tfset",
+          title: "Chỉ ra các phát biểu nào đúng, phát biểu nào sai:",
+          statements: [
+            {
+              text: "Chủ nghĩa duy tâm khách quan cho rằng các sự vật, hiện tượng không có mối liên hệ với nhau, mà tồn tại một cách độc lập, biệt lập",
+              answer: false,
+            },
+            {
+              text: "Chủ nghĩa duy tâm khách quan cho rằng mối liên hệ giữa các sự vật, hiện tượng trong thế giới là biểu hiện của mối liên hệ giữa các ý niệm",
+              answer: true,
+            },
+            {
+              text: "Chủ nghĩa duy tâm khách quan cho rằng con người có thể tự mình xây dựng nên mối liên hệ giữa các sự vật hiện tượng thông qua kinh nghiệm cảm tính",
+              answer: false,
+            },
+            {
+              text: "Chủ nghĩa duy tâm khách quan cho rằng các mối liên hệ sự vật, hiện tượng là kết quả của quá trình vận động và phát triển nội tại của chính bản thân chúng",
+              answer: false,
+            },
+          ],
+        },
+        {
+          id: 15,
+          type: "single",
+          title:
+            "Trong xã hội, yếu tố nào đóng vai trò quan trọng trong việc biến khả năng thành hiện thực?",
+          options: [
+            "Các quy luật tự nhiên",
+            "Hoạt động có ý thức của con người",
+            "Yếu tố khách quan",
+            "Điều kiện tự nhiên",
+          ],
+          answer: ["Hoạt động có ý thức của con người"],
+        },
+        {
+          id: 16,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, vì sao khi cải tạo sự vật, ta cần căn cứ vào bản chất?",
+          options: [
+            "Vì bản chất là yếu tố bề ngoài",
+            "Vì bản chất dễ thay đổi",
+            "Vì bản chất không quan trọng bằng hiện tượng",
+            "Vì bản chất quy định sự phát triển của sự vật",
+          ],
+          answer: ["Vì bản chất quy định sự phát triển của sự vật"],
+        },
+        {
+          id: 17,
+          type: "single",
+          title:
+            "Một hình thức có thể chứa đựng nhiều nội dung khác nhau. Điều này thể hiện:",
+          options: [
+            "Mối quan hệ biện chứng giữa nội dung và hình thức",
+            "Mối quan hệ bất biến giữa nội dung và hình thức",
+            "Tính độc lập tuyệt đối giữa nội dung và hình thức",
+            "Sự thống nhất hoàn toàn giữa nội dung và hình thức",
+          ],
+          answer: ["Mối quan hệ biện chứng giữa nội dung và hình thức"],
+        },
+        {
+          id: 18,
+          type: "multi",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, mối liên hệ là gì? (Chọn 2 đáp án đúng)",
+          options: [
+            "Là sự thừa nhận rằng giữa các mặt của sự vật, hiện tượng và giữa các sự vật với nhau trong thực tế khách quan không có mối liên hệ nào cả",
+            "Là sự tác động lẫn nhau, chi phối, chuyển hóa lẫn nhau một cách khách quan, phổ biến, nhiều vẻ giữa các mặt, quá trình của sự vật, hiện tượng hoặc giữa các sự vật, hiện tượng",
+            "Là chỉ sự ảnh hưởng qua lại của các yếu tố, bộ phận trong sự vật và giữa các sự vật, hiện tượng",
+            "Là sự tác động lẫn nhau, có tính khách quan, phổ biến, nhiều vẻ, không thể chuyển hóa cho nhau",
+          ],
+          answer: [
+            "Là sự tác động lẫn nhau, chi phối, chuyển hóa lẫn nhau một cách khách quan, phổ biến, nhiều vẻ giữa các mặt, quá trình của sự vật, hiện tượng hoặc giữa các sự vật, hiện tượng",
+            "Là chỉ sự ảnh hưởng qua lại của các yếu tố, bộ phận trong sự vật và giữa các sự vật, hiện tượng",
+          ],
+        },
+        {
+          id: 19,
+          type: "single",
+          title:
+            "Luận điểm sau đây thuộc lập trường triết học nào: Tất nhiên và ngẫu nhiên tồn tại khách quan nhưng tách rời nhau, không có liên quan gì tới nhau",
+          options: [
+            "Chủ nghĩa duy vật biện chứng",
+            "Chủ nghĩa duy vật siêu hình",
+            "Chủ nghĩa duy tâm khách quan",
+            "Chủ nghĩa duy tâm chủ quan",
+          ],
+          answer: ["Chủ nghĩa duy vật siêu hình"],
+        },
+        {
+          id: 20,
+          type: "single",
+          title:
+            "Luận điểm sau đây thuộc lập trường triết học nào: “Mối liên hệ nhân quả là do cảm giác con người quy định”?",
+          options: [
+            "Chủ nghĩa duy vật biện chứng",
+            "Chủ nghĩa duy tâm chủ quan",
+            "Chủ nghĩa duy tâm khách quan",
+            "Chủ nghĩa duy vật siêu hình",
+          ],
+          answer: ["Chủ nghĩa duy tâm chủ quan"],
+        },
+        {
+          id: 21,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, trong quan hệ biện chứng giữa nội dung và hình thức, yếu tố nào giữ vai trò quyết định?",
+          options: ["Phương pháp", "Hình thức", "Điều kiện", "Nội dung"],
+          answer: ["Nội dung"],
+        },
+        {
+          id: 22,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, trong quan hệ biện chứng giữa khả năng và hiện thực là:",
+          options: [
+            "Có thể chuyển hóa cho nhau trong quá trình phát triển của sự vật",
+            "Chỉ có khả năng mới biến thành hiện thực",
+            "Chỉ có hiện thực mới biến thành khả năng",
+            "Không thể chuyển hóa cho nhau trong quá trình phát triển của sự vật",
+          ],
+          answer: [
+            "Có thể chuyển hóa cho nhau trong quá trình phát triển của sự vật",
+          ],
+        },
+        {
+          id: 23,
+          type: "single",
+          title:
+            "Quan điểm nào đánh tráo các mối liên hệ cơ bản thành không cơ bản và ngược lại?",
+          options: [
+            "Phép duy tâm",
+            "Trường phái vô thần",
+            "Chủ nghĩa thực dụng",
+            "Thuật ngụy biện",
+          ],
+          answer: ["Thuật ngụy biện"],
+        },
+        {
+          id: 24,
+          type: "multi",
+          title:
+            "Theo quan điểm duy vật biện chứng, nguồn gốc của sự phát triển là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Lực lượng siêu nhiên",
+            "Nguồn gốc phát triển nằm ngay trong bản thân sự vật",
+            "Sự đấu tranh của các mặt đối lập trong bản thân sự vật",
+            "Ý thức con người",
+          ],
+          answer: [
+            "Nguồn gốc phát triển nằm ngay trong bản thân sự vật",
+            "Sự đấu tranh của các mặt đối lập trong bản thân sự vật",
+          ],
+        },
+        {
+          id: 25,
+          type: "multi",
+          title:
+            "Nguyên lí phát triển đòi hỏi khi xem xét sự vật phải: (Chọn 2 đáp án đúng)",
+          options: [
+            "Xem xét sự vật tách rời khỏi mối liên hệ với các sự vật khác",
+            "Xem xét sự vật trong trạng thái động",
+            "Phủ nhận sự ra đời của cái mới",
+            "Tìm ra xu hướng vận động biến đổi chuyển hóa của sự vật",
+          ],
+          answer: [
+            "Xem xét sự vật trong trạng thái động",
+            "Tìm ra xu hướng vận động biến đổi chuyển hóa của sự vật",
+          ],
+        },
+        {
+          id: 26,
+          type: "single",
+          title:
+            "Việc áp dụng máy móc các nguyên tắc chung vào mọi hoàn cảnh cụ thể mà không xét đến đặc điểm riêng của từng trường hợp sẽ dẫn đến sai lầm nào sau đây?",
+          options: [
+            "Bệnh hình thức",
+            "Bệnh kinh nghiệm",
+            "Bệnh giáo điều",
+            "Bệnh thành tính",
+          ],
+          answer: ["Bệnh giáo điều"],
+        },
+        {
+          id: 27,
+          type: "single",
+          title:
+            "Theo quan điểm của chủ nghĩa duy vật biện chứng, luận điểm nào sau đây là đúng?",
+          options: [
+            "Những hiện tượng nhận thức được nguyên nhân đều trở thành cái tất yếu",
+            "Những hiện tượng chưa nhận thức được nguyên nhân là cái ngẫu nhiên",
+            "Chỉ có cái tất yếu mới có nguyên nhân",
+            "Ngẫu nhiên và tất nhiên đều có nguyên nhân",
+          ],
+          answer: ["Ngẫu nhiên và tất nhiên đều có nguyên nhân"],
+        },
+        {
+          id: 28,
+          type: "single",
+          title:
+            "Thêm cụm từ nào vào chỗ trống sau để được một câu luận điểm của chủ nghĩa duy vật biện chứng: Quan hệ giữa phạm trù triết học và phạm trù của các khoa học cụ thể là quan hệ giữa…(1)… và …(2)…",
+          options: [
+            "1- cái riêng, 2- cái chung",
+            "1- cái riêng, 2- cái riêng",
+            "1- cái chung, 2- cái chung",
+            "1- cái chung, 2- cái riêng",
+          ],
+          answer: ["1- cái chung, 2- cái riêng"],
+        },
+        {
+          id: 29,
+          type: "multi",
+          title:
+            "Theo quan điểm duy vật biện chứng, đối với sự vận động và phát triển của sự vật, các mối liên hệ: (Chọn 2 đáp án đúng)",
+          options: [
+            "Không thể thay đổi",
+            "Có thể chuyển hóa lẫn nhau",
+            "Đều có vai trò như nhau",
+            "Có vai trò và vị trí khác nhau",
+          ],
+          answer: [
+            "Có thể chuyển hóa lẫn nhau",
+            "Có vai trò và vị trí khác nhau",
+          ],
+        },
+        {
+          id: 30,
+          type: "multi",
+          title:
+            "Khi vận dụng quan điểm toàn diện và quan điểm phát triển để giải quyết khó khăn, chúng ta cần: (Chọn 2 đáp án đúng)",
+          options: [
+            "Tìm kiếm hướng giải quyết hợp lý",
+            "Chỉ tập trung vào một khía cạnh của vấn đề",
+            "Bình tĩnh xem xét mọi nhân tố tác động",
+            "Bỏ qua các yếu tố không quan trọng",
+          ],
+          answer: [
+            "Tìm kiếm hướng giải quyết hợp lý",
+            "Bình tĩnh xem xét mọi nhân tố tác động",
+          ],
+        },
+      ];
+      // Export nếu cần (bỏ hoặc bật tuỳ project)
+      // export default BANK;
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  {
+                    class: "pill",
+                    draggable: true,
+                    dataset: { txt: item, qi },
+                  },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+            const cardId = p.closest(".card") ? p.closest(".card").id : "";
+            e.dataTransfer.setData("text/card", cardId);
+          });
+        });
+
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+
+            const currentCard = area.closest(".card");
+            if (!currentCard) return;
+
+            // Chỉ xóa pill trong card hiện tại
+            const old = currentCard.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) => {
+              ev.dataTransfer.setData("text/plain", txt);
+              const cardId = pill.closest(".card")
+                ? pill.closest(".card").id
+                : "";
+              ev.dataTransfer.setData("text/card", cardId);
+            });
+
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) => {
+            const user = (ans[g] || []).map((x) => String(x).trim());
+            const expected = arr.map((x) => String(x).trim());
+            if (user.length !== expected.length) return false;
+            return expected.every((it) => user.includes(it));
+          });
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>

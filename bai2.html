@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triết 1</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Triết 1</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      const BANK = [
+        {
+          id: 1,
+          type: "single",
+          title: "Triết học ra đời sớm nhất ở đâu?",
+          options: [
+            "Ấn Độ, Trung Quốc, Hy Lạp",
+            "Ấn Độ, Châu Phi, Nga",
+            "Ai Cập, Hy Lạp, Ấn Độ",
+            "Ai Cập, Ấn Độ, Trung Quốc",
+          ],
+          answer: ["Ấn Độ, Trung Quốc, Hy Lạp"],
+        },
+        {
+          id: 2,
+          type: "single",
+          title: "Triết học ra đời từ đâu?",
+          options: [
+            "Từ sự suy tư của con người về bản thân mình",
+            "Từ sự vận động của ý muốn chủ quan của con người",
+            "Từ thực tiễn, do nhu cầu của thực tiễn",
+            "Từ sự sáng tạo của tư tưởng",
+          ],
+          answer: ["Từ thực tiễn, do nhu cầu của thực tiễn"],
+        },
+        {
+          id: 3,
+          type: "multi",
+          title:
+            "Những điều kiện lịch sử nào sau đây là cơ sở cho sự ra đời của triết học Mác? (Chọn 2 đáp án đúng)",
+          options: [
+            "Sự củng cố và phát triển của phương thức sản xuất tư bản chủ nghĩa",
+            "Sự xuất hiện của giai cấp vô sản trên vũ đài lịch sử",
+            "Phong trào giải phóng dân tộc ở các nước thuộc địa",
+            "Sự phát triển của chủ nghĩa duy vật siêu hình",
+          ],
+          answer: [
+            "Sự củng cố và phát triển của phương thức sản xuất tư bản chủ nghĩa",
+            "Sự xuất hiện của giai cấp vô sản trên vũ đài lịch sử",
+          ],
+        },
+        {
+          id: 4,
+          type: "single",
+          title: "Khẳng định nào sau đây về triết học Mác - Lênin là sai?",
+          options: [
+            "Triết học Mác – Lênin là sự kết hợp phép biện chứng của Hêghen và chủ nghĩa duy vật của Phoi-ơ-bắc.",
+            "Triết học Mác – Lênin có sự thống nhất giữa các phương pháp biện chứng và thế giới quan duy vật",
+            "Triết học Mác – Lênin là chủ nghĩa duy vật biện chứng.",
+            "Triết học Mác – Lênin kế thừa và cải tạo phép biện chứng của Hêghen trên cơ sở duy vật",
+          ],
+          answer: [
+            "Triết học Mác – Lênin là sự kết hợp phép biện chứng của Hêghen và chủ nghĩa duy vật của Phoi-ơ-bắc.",
+          ],
+        },
+        {
+          id: 5,
+          type: "tfset",
+          title: "Chỉ ra khẳng định nào Đúng, khẳng định nào Sai:",
+          statements: [
+            {
+              text: "Nhận thức và vận dụng triết học Mác-Lênin một cách máy móc, thiếu sáng tạo không phải là nguyên nhân dẫn đến khủng hoảng trong chủ nghĩa xã hội thế giới.",
+              answer: false,
+            },
+            {
+              text: "Triết học Mác-Lênin giúp định hướng phát triển xã hội trong điều kiện cuộc cách mạng khoa học và công nghệ hiện đại.",
+              answer: true,
+            },
+            {
+              text: "Việc nhận thức và vận dụng lý luận Mác-Lênin một cách giáo điều, xơ cứng không ảnh hưởng đến sự phát triển của chủ nghĩa xã hội thế giới.",
+              answer: false,
+            },
+            {
+              text: "Khẳng định vai trò của triết học Mác-Lênin làm nền tảng tư tưởng cho sự nghiệp đổi mới theo định hướng xã hội chủ nghĩa là.",
+              answer: true,
+            },
+          ],
+        },
+        {
+          id: 6,
+          type: "single",
+          title:
+            "Triết học Mác-Lênin nói chung có giá trị định hướng quan trọng cho con người trong nhận thức và hoạt động thực tiễn của mình vì:",
+          options: [
+            "Tri thức thực tiễn (trong đó có sự hiểu biết tình hình thực tiễn và trình độ tay nghề) là yếu tố duy nhất quyết định thành công.",
+            "Kết hợp chặt chẽ tri thức triết học và tri thức khoa học chuyên ngành",
+            "Triết học Mác-Lênin luôn đúng trong nhận thức và khoa học thực tiễn",
+            "Giúp con người thấy trước được phương hướng vận động chung của đối tượng, tránh được những lầm lạc hay mò mẫm.",
+          ],
+          answer: [
+            "Giúp con người thấy trước được phương hướng vận động chung của đối tượng, tránh được những lầm lạc hay mò mẫm.",
+          ],
+        },
+        {
+          id: 7,
+          type: "single",
+          title:
+            "Triết học Mác-Lênin có vai trò quan trọng trong việc phân tích các vấn đề xã hội hiện đại vì:",
+          options: [
+            "Vì cải biến về chất các lực lượng sản xuất trên cơ sở tri thức khoa học",
+            "Vì triết học Mác-Lênin phản ánh đúng bản chất của các hiện tượng xã hội và quy luật vận động của chúng.",
+            "Triết học Mác-Lênin làm nền tảng tư tưởng cho sự nghiệp đổi mới theo định hướng xã hội chủ nghĩa",
+            "Kết hợp chặt chẽ tri thức triết học và tri thức khoa học hiệu quả",
+          ],
+          answer: [
+            "Vì triết học Mác-Lênin phản ánh đúng bản chất của các hiện tượng xã hội và quy luật vận động của chúng.",
+          ],
+        },
+        {
+          id: 8,
+          type: "single",
+          title:
+            "Một trong những hạn chế trong việc vận dụng triết học Mác-Lênin trước đây là:",
+          options: [
+            "Áp dụng một cách máy móc, giáo điều",
+            "Vận dụng triết học Mác-Lênin để đánh giá cục diện thế giới, các mối quan hệ quốc tế",
+            "Luôn bổ sung, phát triển tư duy lý luận theo tình hình mới",
+            "Kết hợp lý luận với thực tiễn",
+          ],
+          answer: ["Áp dụng một cách máy móc, giáo điều"],
+        },
+        {
+          id: 9,
+          type: "single",
+          title:
+            "Yếu tố nào là cơ sở để Đảng cộng sản Việt Nam vận dụng xây dựng công cuộc đổi mới toàn diện xã hội theo định hướng xã hội chủ nghĩa?",
+          options: [
+            "Kinh nghiệm cá nhân của lãnh đạo và các mô hình kinh tế Phương Tây",
+            "Chỉ cần thế giới quan của triết học Mác-Lênin",
+            "Chỉ cần phương pháp luận của triết học Mác-Lênin",
+            "Cơ sở lý luận khoa học, trong đó hạt nhân là phép biện chứng duy vật của triết học Mác-Lênin",
+          ],
+          answer: [
+            "Cơ sở lý luận khoa học, trong đó hạt nhân là phép biện chứng duy vật của triết học Mác-Lênin",
+          ],
+        },
+        {
+          id: 10,
+          type: "drag_groups",
+          title: "Kéo thả các nội dung liệt kê dưới đây vào các cột tương ứng",
+          groups: {
+            "Chức năng phương pháp luận": [
+              "Giúp con người phát triển tư duy khoa học",
+            ],
+            "Chức năng thế giới quan": ["Định hướng cho con người nhận thức"],
+          },
+          items: [
+            "Bản thân triết học chính là thế giới quan",
+            "Hệ thống các tri thức, quan điểm, tình cảm, lý tưởng",
+            "Định hướng cho con người nhận thức",
+            "Thế giới quan thông thường",
+            "Thế giới quan kinh nghiệm",
+            "Giúp con người phát triển tư duy khoa học",
+            "Thế giới quan tôn giáo",
+          ],
+        },
+        {
+          id: 11,
+          type: "multi",
+          title:
+            "Chức năng của triết học Mác-Lênin là gì? (Chọn 2 đáp án đúng)",
+          options: [
+            "Chức năng phương pháp luận",
+            "Chức năng khoa học của khoa học",
+            "Chức năng cầu nối cho các khoa học",
+            "Chức năng thế giới quan",
+          ],
+          answer: ["Chức năng phương pháp luận", "Chức năng thế giới quan"],
+        },
+        {
+          id: 12,
+          type: "multi",
+          title: "Khẳng định nào sau đây sai? (Chọn 2 đáp án trả lời sai)",
+          options: [
+            "Theo quan điểm của triết học Mác: sự phát triển của triết học quan hệ chặt chẽ với sự phát triển của khoa học tự nhiên",
+            "Triết học Mác có sự thống nhất giữa phương pháp biện chứng và thế giới quan duy vật",
+            "Theo quan điểm của triết học Mác: triết học thay thế được các khoa học cụ thể",
+            "Triết học Mác cho triết học là khoa học của mọi khoa học",
+          ],
+          answer: [
+            "Theo quan điểm của triết học Mác: triết học thay thế được các khoa học cụ thể",
+            "Triết học Mác cho triết học là khoa học của mọi khoa học",
+          ],
+        },
+        {
+          id: 13,
+          type: "multi",
+          title:
+            "Công cuộc đổi mới toàn diện xã hội theo định hướng xã hội chủ nghĩa ở Việt Nam là: (Chọn 2 đáp án đúng)",
+          options: [
+            "Triết học Mác-Lênin là cơ sở thế giới quan để phân tích xu hướng vận động, phát triển của xã hội hiện đại",
+            "Thế giới quan triết học Mác-Lênin đã giúp Đảng Cộng sản Việt Nam nhìn nhận con đường đi lên chủ nghĩa xã hội",
+            "Được mở đường bằng đổi mới tư duy lý luận",
+            "Giúp con người khi bắt tay vào nghiên cứu và hoạt động cải biến sự vật",
+          ],
+          answer: [
+            "Thế giới quan triết học Mác-Lênin đã giúp Đảng Cộng sản Việt Nam nhìn nhận con đường đi lên chủ nghĩa xã hội",
+            "Được mở đường bằng đổi mới tư duy lý luận",
+          ],
+        },
+        {
+          id: 14,
+          type: "single",
+          title:
+            "Vai trò của triết học Mác-Lênin trong cuộc cách mạng khoa học và công nghệ hiện đại?",
+          options: [
+            "Đề cao triết học, hạ thấp khoa học",
+            "Đề cao các khoa học, hạ thấp triết học",
+            "Là cơ sở lý luận - phương pháp luận cho các phát minh khoa học",
+            "Là công cụ đấu tranh giai cấp",
+          ],
+          answer: [
+            "Là cơ sở lý luận - phương pháp luận cho các phát minh khoa học",
+          ],
+        },
+        {
+          id: 15,
+          type: "multi",
+          title:
+            "Triết học Mác-Lênin là cơ sở lý luận khoa học của sự nghiệp đổi mới theo định hướng xã hội chủ nghĩa ở Việt Nam vì: (Chọn 2 đáp án đúng)",
+          options: [
+            "Dựa trên cơ sở lý luận khoa học, trong đó hạt nhân là phép biện chứng duy vật",
+            "Góp phần tìm được lời giải đáp về con đường đi lên chủ nghĩa xã hội ở Việt Nam",
+            "Được các nhà lãnh đạo ưa chuộng",
+            "Là học thuyết duy nhất về phát triển xã hội",
+          ],
+          answer: [
+            "Dựa trên cơ sở lý luận khoa học, trong đó hạt nhân là phép biện chứng duy vật",
+            "Góp phần tìm được lời giải đáp về con đường đi lên chủ nghĩa xã hội ở Việt Nam",
+          ],
+        },
+        {
+          id: 16,
+          type: "multi",
+          title: "Triết học Mác-Lênin là gì? (Chọn 2 đáp án đúng)",
+          options: [
+            "Là khoa học nghiên cứu những quy luật chung nhất của tự nhiên",
+            "Hệ thống quan điểm duy vật biện chứng về tự nhiên, xã hội và tư duy",
+            "Là thế giới quan và phương pháp luận khoa học, cách mạng của giai cấp công nhân, nhân dân lao động và các lực lượng xã hội tiến bộ trong nhận thức và cải tạo thế giới",
+            "Là khoa học nghiên cứu về con người",
+          ],
+          answer: [
+            "Hệ thống quan điểm duy vật biện chứng về tự nhiên, xã hội và tư duy",
+            "Là thế giới quan và phương pháp luận khoa học, cách mạng của giai cấp công nhân, nhân dân lao động và các lực lượng xã hội tiến bộ trong nhận thức và cải tạo thế giới",
+          ],
+        },
+        {
+          id: 17,
+          type: "single",
+          title:
+            "Những phát minh của khoa học tự nhiên nửa đầu thế kỷ XIX đã cung cấp cơ sở trí thức khoa học cho sự phát triển của cái gì?",
+          options: [
+            "Phát triển biện chứng tự phát",
+            "Phát triển tư duy biện chứng thoát khỏi tính tự phát thời kì cổ đại và thoát khỏi cái vỏ thần bí của phép biện chứng duy tâm",
+            "Phát triển tính thần bí của phép biện chứng duy vật",
+            "Phát triển phương pháp tư duy siêu hình",
+          ],
+          answer: [
+            "Phát triển tư duy biện chứng thoát khỏi tính tự phát thời kì cổ đại và thoát khỏi cái vỏ thần bí của phép biện chứng duy tâm",
+          ],
+        },
+        {
+          id: 18,
+          type: "single",
+          title:
+            "Trong sự phát triển của xã hội hiện đại, triết học Mác-Lênin đóng vai trò gì?",
+          options: [
+            "Phân tích xu hướng phát triển của xã hội hiện đại dưới góc nhìn khoa học và cách mạng",
+            "Không thúc đẩy giữa các quốc gia",
+            "Hợp thức hoá mọi hình thức hợp tác quốc tế",
+            "Bảo vệ lợi ích của chủ nghĩa tư bản",
+          ],
+          answer: [
+            "Phân tích xu hướng phát triển của xã hội hiện đại dưới góc nhìn khoa học và cách mạng",
+          ],
+        },
+        {
+          id: 19,
+          type: "single",
+          title:
+            "Vai trò của triết học Mác-Lênin trong bối cảnh toàn cầu hoá là gì?",
+          options: [
+            "Là cơ sở phân tích xu hướng vận động, phát triển của toàn cầu hoá và xã hội hiện đại",
+            "Là hình thức thúc đẩy toàn cầu hoá",
+            "Là công cụ đấu tranh chống lại toàn cầu hoá",
+            "Là công cụ bảo vệ nền văn hoá ngoại lai",
+          ],
+          answer: [
+            "Là cơ sở phân tích xu hướng vận động, phát triển của toàn cầu hoá và xã hội hiện đại",
+          ],
+        },
+        {
+          id: 20,
+          type: "single",
+          title: "Các hình thức của chủ nghĩa duy tâm là:",
+          options: [
+            "Chủ nghĩa duy tâm biện chứng và chủ nghĩa duy tâm khách quan",
+            "Chủ nghĩa duy tâm siêu hình và chủ nghĩa duy tâm biện chứng",
+            "Chủ nghĩa duy tâm khách quan và chủ nghĩa duy tâm chủ quan",
+            "Chủ nghĩa duy tâm chất phác và chủ nghĩa duy tâm siêu hình",
+          ],
+          answer: [
+            "Chủ nghĩa duy tâm khách quan và chủ nghĩa duy tâm chủ quan",
+          ],
+        },
+        {
+          id: 21,
+          type: "drag_groups",
+          title: "Kéo thả các nội dung liệt kê dưới đây vào các mục tương ứng",
+          groups: {
+            "Triết học Mác-Lênin là cơ sở lý luận khoa học:": [
+              "Sự nghiệp đổi mới theo định hướng xã hội chủ nghĩa ở Việt Nam",
+              "Của công cuộc xây dựng chủ nghĩa xã hội trên thế giới",
+            ],
+            "Triết học Mác-Lênin là thế giới quan, phường pháp luận khoa học và cách mạng:":
+              ["Cho con người trong nhận thức và thực tiễn"],
+          },
+          items: [
+            "Công cụ đấu tranh chống lại toàn cầu hóa",
+            "Sự nghiệp đổi mới theo định hướng xã hội chủ nghĩa ở Việt Nam",
+            "Cho con người trong nhận thức và thực tiễn",
+            "Của công cuộc xây dựng chủ nghĩa xã hội trên thế giới",
+          ],
+        },
+        {
+          id: 22,
+          type: "multi",
+          title: "Triết học ra đời trong điều kiện nào? (Chọn 2 đáp án đúng)",
+          options: [
+            "Xuất hiện tầng lớp lao động trí óc",
+            "Xã hội phân chia thành giai cấp",
+            "Tư duy của con người đạt trình độ tư duy khái quát cao",
+            "Xã hội phân chia thành giai cấp và xuất hiện tầng lớp lao động trí óc",
+          ],
+          answer: [
+            "Tư duy của con người đạt trình độ tư duy khái quát cao",
+            "Xã hội phân chia thành giai cấp và xuất hiện tầng lớp lao động trí óc",
+          ],
+        },
+        {
+          id: 23,
+          type: "single",
+          title: "Đối tượng nghiên cứu của triết học là gì?",
+          options: [
+            "Những quy luật vận động, phát triển của tự nhiên, xã hội và tư duy",
+            "Những quy luật vận động của tự nhiên, xã hội",
+            "Những quy luật vận động, phát triển chung nhất của tự nhiên, xã hội và tư duy",
+            "Những quy luật hình thành của xã hội và tư duy",
+          ],
+          answer: [
+            "Những quy luật vận động, phát triển chung nhất của tự nhiên, xã hội và tư duy",
+          ],
+        },
+        {
+          id: 24,
+          type: "multi",
+          title:
+            "Việc vận dụng sai lệch triết học Mác-Lênin dẫn đến hậu quả nào?(Chọn 2 đáp án)",
+          options: [
+            "Làm cho nền tư tưởng trở nên giáo điều, xơ cứng",
+            "Một trong những nguyên nhân của chủ nghĩa xã hội thế giới.",
+            "Tăng cường mọi hình thức hợp tác quốc tế",
+            "Phát triển nhanh chóng nền kinh tế",
+          ],
+          answer: [
+            "Làm cho nền tư tưởng trở nên giáo điều, xơ cứng",
+            "Một trong những nguyên nhân của chủ nghĩa xã hội thế giới.",
+          ],
+        },
+        {
+          id: 25,
+          type: "multi",
+          title:
+            "Điều kiện kinh tế - xã hội cho sự ra đời của triết học Mác-Lênin? (Chọn 2 đáp án)",
+          options: [
+            "Sự củng cố và phát triển của phương thức sản xuất tư bản chủ nghĩa",
+            "Thực tiễn cách mạng của giai cấp vô sản là cơ sở chủ yếu nhất cho sự ra đời triết học Mác",
+            "Giai cấp tư sản ra đời và trở thành lực lượng chính trị độc lập",
+            "Thực tiễn cách mạng của giai cấp tư sản",
+          ],
+          answer: [
+            "Sự củng cố và phát triển của phương thức sản xuất tư bản chủ nghĩa",
+            "Thực tiễn cách mạng của giai cấp vô sản là cơ sở chủ yếu nhất cho sự ra đời triết học Mác",
+          ],
+        },
+        {
+          id: 26,
+          type: "single",
+          title:
+            "Hình ảnh “Ông Bụt” trong các câu truyện cổ tích Việt Nam thể hiện thế giới quan nào trong triết học?",
+          options: [
+            "Thế giới quan cổ đại",
+            "Thế giới quan thần thánh",
+            "Thế giới quan thần thoại",
+            "Thế giới quan duy tâm",
+          ],
+          answer: ["Thế giới quan thần thoại"],
+        },
+        {
+          id: 27,
+          type: "single",
+          title:
+            "Biểu hiện nào sau đây phản ánh đúng bản chất của cuộc cách mạng khoa học và công nghệ hiện đại?",
+          options: [
+            "Cơ sở lý luận cho các phát minh khoa học",
+            "Tăng trưởng dân số nhanh chóng",
+            "Cải biến về chất các lực lượng sản xuất trên cơ sở tri thức khoa học",
+            "Phát triển mạnh mẽ của ngành nông nghiệp, công nghiệp",
+          ],
+          answer: [
+            "Cải biến về chất các lực lượng sản xuất trên cơ sở tri thức khoa học",
+          ],
+        },
+        {
+          id: 28,
+          type: "tfset",
+          title: "Chỉ ra những phát biểu nào Đúng, phát biểu nào Sai:",
+          statements: [
+            {
+              text: "Khẳng định triết học Mác khắc phục tính chất trực quan, siêu hình của chủ nghĩa duy vật cũ và khắc phục tính chất duy tâm, thần bí của phép biện chứng duy tâm là:",
+              answer: true,
+            },
+            {
+              text: "Khẳng định C.Mác và Ph.Ăngghen đã vận dụng và mở rộng quan điểm duy vật biện chứng vào nghiên cứu lịch sử xã hội là:",
+              answer: true,
+            },
+            {
+              text: "Khẳng định triết học Mác là sự kết hợp phép biện chứng của Hêghen và chủ nghĩa duy vật của Phơi-o-bắc là:",
+              answer: false,
+            },
+            {
+              text: "Khẳng định triết học Mác có sự thống nhất giữa phương pháp biện chứng và thế giới quan duy vật là:",
+              answer: true,
+            },
+          ],
+        },
+        {
+          id: 29,
+          type: "single",
+          title:
+            "Mối quan hệ giữa triết học Mác-Lênin và cách mạng khoa học công nghệ được thể hiện như thế nào?",
+          options: [
+            "Cách mạng khoa học công nghệ làm triết học Mác-Lênin trở nên lạc hậu",
+            "Triết học Mác-Lênin là sản phẩm của cách mạng khoa học công nghệ",
+            "Triết học Mác-Lênin là cơ sở lý luận - phương pháp luận cho các phát minh khoa học",
+            "Triết học Mác-Lênin là cơ sở lý luận truyền bá tri thức khoa học",
+          ],
+          answer: [
+            "Triết học Mác-Lênin là cơ sở lý luận - phương pháp luận cho các phát minh khoa học",
+          ],
+        },
+        {
+          id: 30,
+          type: "multi",
+          title:
+            "Thực chất và ý nghĩa cuộc cách mạng trong triết học do C.Mác và Ph.Ăngghen thực hiện là khắc phục: (Chọn 2 đáp án đúng)",
+          options: [
+            "Mở rộng quan điểm duy vật siêu hình",
+            "Tính chất duy tâm, thần bí của chủ nghĩa duy vật cũ",
+            "Tính chất trực quan, siêu hình của phép biện chứng duy tâm",
+            "Kế thừa tư duy nhân loại",
+          ],
+          answer: [
+            "Tính chất duy tâm, thần bí của chủ nghĩa duy vật cũ",
+            "Tính chất trực quan, siêu hình của phép biện chứng duy tâm",
+          ],
+        },
+      ];
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_pairs") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__right.forEach((r) => {
+              const z = el("div", { class: "zone", dataset: { target: r } });
+              z.append(el("h4", {}, r), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            [...q.__left, ...(q.__extras || [])].forEach((l) => {
+              pool.append(
+                el(
+                  "div",
+                  { class: "pill", draggable: true, dataset: { txt: l } },
+                  l
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  { class: "pill", draggable: true, dataset: { txt: item } },
+                  item
+                )
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+          });
+        });
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+            const old = document.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`
+            );
+            if (old) old.remove();
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt
+            );
+            pill.addEventListener("dragstart", (ev) =>
+              ev.dataTransfer.setData("text/plain", txt)
+            );
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`)
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_pairs") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const target = z.dataset.target;
+            const pill = z.querySelector(".pill");
+            if (pill) ans[pill.dataset.txt] = target;
+          });
+          return ans;
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_pairs") {
+          return Object.entries(q.pairs).every(([l, r]) => ans[l] === r);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) =>
+            arr.every((item) => ans[g].includes(item))
+          );
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", "
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_pairs")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.pairs
+          )
+            .map(([l, r]) => `${l} → ${r}`)
+            .join("<br>")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById(
+          "meta"
+        ).textContent = `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>
